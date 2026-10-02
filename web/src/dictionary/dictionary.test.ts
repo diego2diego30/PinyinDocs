@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { analyzeSelection } from './analyze';
 import { Dictionary } from './cedict';
-import { normalizeNumbered, numberedToMarked, syllableToMarked } from './pinyin';
+import { formatDefinition, normalizeNumbered, numberedToMarked, syllableToMarked } from './pinyin';
 
 let dict: Dictionary;
 
@@ -31,6 +31,12 @@ describe('pinyin conversion', () => {
 
   it('converts multi-syllable readings', () => {
     expect(numberedToMarked('xue2 sheng5')).toBe('xué sheng');
+  });
+
+  it('formats cross-references and measure words in definitions', () => {
+    expect(formatDefinition('CL:家[jia1],個|个[ge4]')).toBe('measure word: 家[jiā],個|个[gè]');
+    expect(formatDefinition('used in 道行[dao4 heng2]')).toBe('used in 道行[dào héng]');
+    expect(formatDefinition('to like (Tw)')).toBe('to like (Tw)');
   });
 
   it('normalizes readings from different sources', () => {

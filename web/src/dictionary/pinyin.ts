@@ -49,6 +49,13 @@ export function numberedToMarked(numbered: string): string {
   return numbered.split(' ').map(syllableToMarked).join(' ');
 }
 
+/** Makes a CC-CEDICT definition readable: "CL:家[jia1]" becomes "measure word: 家[jiā]". */
+export function formatDefinition(definition: string): string {
+  return definition
+    .replace(/^CL:/, 'measure word: ')
+    .replace(/\[([a-zA-Z0-9: ,·]+)\]/g, (_, p: string) => `[${numberedToMarked(p)}]`);
+}
+
 /** Lower-case, "v" for ü, neutral tone as 5. Used to compare readings from different sources. */
 export function normalizeNumbered(numbered: string): string {
   return numbered

@@ -21,7 +21,15 @@ interface PinyinDocsDB extends DBSchema {
 const EMPTY_CONTENT: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 export class DocumentStore {
+  private lastStamp = 0;
+
   private constructor(private db: IDBPDatabase<PinyinDocsDB>) {}
+
+  /** Strictly increasing, so two writes in the same millisecond still sort in the order they happened. */
+  private stamp(): number {
+    this.lastStamp = Math.max(Date.now(), this.lastStamp + 1);
+    return this.lastStamp;
+  }
 
   static async open(name = 'pinyindocs'): Promise<DocumentStore> {
     const db = await openDB<PinyinDocsDB>(name, 1, {
@@ -43,7 +51,7 @@ export class DocumentStore {
   }
 
   async create(title = 'Untitled script', content: JSONContent = EMPTY_CONTENT): Promise<StoredDocument> {
-    const now = Date.now();
+    const now = this.stamp();
     const doc: StoredDocument = { id: crypto.randomUUID(), title, content, createdAt: now, updatedAt: now };
     await this.db.put('documents', doc);
     return doc;
@@ -53,7 +61,7 @@ export class DocumentStore {
     const tx = this.db.transaction('documents', 'readwrite');
     const existing = await tx.store.get(id);
     if (!existing) throw new Error(`Document ${id} does not exist`);
-    const updated = { ...existing, ...changes, updatedAt: Math.max(Date.now(), existing.updatedAt + 1) };
+    const updated = { ...existing, ...changes, updatedAt: Math.max(this.stamp(), existing.updatedAt + 1) };
     await tx.store.put(updated);
     await tx.done;
     return updated;
