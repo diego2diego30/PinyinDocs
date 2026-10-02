@@ -1,9 +1,10 @@
 import type { JSONContent } from '@tiptap/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Editor, type EditorSelection } from './components/Editor';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Editor } from './components/Editor';
+import { ShareDialog } from './components/ShareDialog';
 import { Sidebar } from './components/Sidebar';
-import { loadAnalyzer, type Analyzer } from './dictionary/load';
-import { DocumentStore, type StoredDocument } from './storage/documents';
+import { DocumentStore, type ShareInfo, type StoredDocument } from './storage/documents';
+import { useLookup } from './useLookup';
 
 type SaveState = 'saved' | 'saving' | 'error';
 type Pending = { id: string; title?: string; content?: JSONContent };
@@ -14,10 +15,9 @@ export default function App() {
   const [store, setStore] = useState<DocumentStore | null>(null);
   const [docs, setDocs] = useState<Array<Pick<StoredDocument, 'id' | 'title'>>>([]);
   const [current, setCurrent] = useState<StoredDocument | null>(null);
-  const [selection, setSelection] = useState<EditorSelection | null>(null);
+  const { setSelection, sidebarProps } = useLookup();
   const [saveState, setSaveState] = useState<SaveState>('saved');
-  const [analyzer, setAnalyzer] = useState<Analyzer | null>(null);
-  const [dictError, setDictError] = useState<string>();
+  const [sharing, setSharing] = useState(false);
   const [fatal, setFatal] = useState<string>();
 
   const pending = useRef<Pending | null>(null);
@@ -34,11 +34,6 @@ export default function App() {
       setDocs(list.map(({ id, title }) => ({ id, title })));
       setCurrent(list[0]);
     })().catch((e) => setFatal(`Local storage is not available: ${e instanceof Error ? e.message : e}`));
-    // The analyzer is a function, so it must be wrapped or React would call it as a state updater.
-    loadAnalyzer().then(
-      (fn) => setAnalyzer(() => fn),
-      (e) => setDictError(e instanceof Error ? e.message : String(e)),
-    );
     return () => {
       cancelled = true;
     };
@@ -101,10 +96,12 @@ export default function App() {
     schedule(current.id, { title });
   };
 
-  const analysis = useMemo(
-    () => (analyzer && selection ? analyzer(selection.paragraph, selection.start, selection.end) : null),
-    [analyzer, selection],
-  );
+  const onShareChange = (share: ShareInfo | null) =>
+    setCurrent((doc) => {
+      if (!doc) return doc;
+      const { share: _old, ...rest } = doc;
+      return share ? { ...rest, share } : rest;
+    });
 
   if (fatal) return <p className="error page-error">{fatal}</p>;
   if (!current) return <p className="muted page-error">Loading…</p>;
@@ -121,6 +118,7 @@ export default function App() {
           ))}
         </select>
         <button onClick={() => void create()}>New script</button>
+        <button onClick={() => setSharing(true)}>{current.share ? 'Shared' : 'Share'}</button>
         <span className={`save save-${saveState}`} role="status">
           {{ saved: 'Saved on this device', saving: 'Saving…', error: 'Could not save' }[saveState]}
         </span>
@@ -141,13 +139,17 @@ export default function App() {
             onSelection={setSelection}
           />
         </section>
-        <Sidebar
-          analysis={analysis}
-          hasSelection={selection !== null}
-          dictionary={dictError ? 'error' : analyzer ? 'ready' : 'loading'}
-          dictionaryError={dictError}
-        />
+        <Sidebar {...sidebarProps} />
       </main>
+      {sharing && store && (
+        <ShareDialog
+          docId={current.id}
+          store={store}
+          flush={flush}
+          onShareChange={onShareChange}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </div>
   );
 }

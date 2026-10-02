@@ -85,3 +85,15 @@ test('works offline after the first visit', async ({ page, context }) => {
   await highlight(page, 0, 1);
   await expect(page.locator('.syllables').first()).toHaveText('xiè');
 });
+
+test('keeps the title when the content is saved later', async ({ page }) => {
+  await page.getByLabel('Script title').fill('第一课');
+  await expect(page.getByRole('status')).toHaveText('Saving…');
+  await expect(page.getByRole('status')).toHaveText('Saved on this device');
+
+  // The title is saved by now, so this save carries only the new text.
+  await write(page, '你好');
+  await page.reload();
+  await expect(page.getByLabel('Script title')).toHaveValue('第一课');
+  await expect(page.locator('.editor-surface')).toContainText('你好');
+});

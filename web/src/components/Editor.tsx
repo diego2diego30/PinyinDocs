@@ -12,6 +12,8 @@ export interface EditorSelection {
 
 interface Props {
   initial: JSONContent;
+  /** A read-only editor still lets people highlight text to look it up. */
+  editable?: boolean;
   onChange: (content: JSONContent) => void;
   onSelection: (selection: EditorSelection | null) => void;
 }
@@ -26,15 +28,21 @@ function readSelection(editor: TipTapEditor): EditorSelection | null {
   return { paragraph, start: $from.parentOffset, end };
 }
 
-export function Editor({ initial, onChange, onSelection }: Props) {
+export function Editor({ initial, editable = true, onChange, onSelection }: Props) {
   const callbacks = useRef({ onChange, onSelection });
   callbacks.current = { onChange, onSelection };
 
   const editor = useEditor({
     extensions: [StarterKit],
     content: initial,
+    editable,
     editorProps: {
-      attributes: { class: 'editor-surface', lang: 'zh-Hans', spellcheck: 'false', 'aria-label': 'Script editor' },
+      attributes: {
+        class: editable ? 'editor-surface' : 'editor-surface readonly',
+        lang: 'zh-Hans',
+        spellcheck: 'false',
+        'aria-label': editable ? 'Script editor' : 'Shared script, read only',
+      },
     },
     onUpdate: ({ editor }) => callbacks.current.onChange(editor.getJSON()),
     onSelectionUpdate: ({ editor }) => callbacks.current.onSelection(readSelection(editor)),

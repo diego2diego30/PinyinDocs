@@ -1,13 +1,23 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { JSONContent } from '@tiptap/react';
 
+/** Kept only on the device that made the link. The management key lets its owner update or stop the link. */
+export interface ShareInfo {
+  token: string;
+  manageKey: string;
+  /** The document's `updatedAt` at the time it was last published. A later `updatedAt` means unshared changes. */
+  version: number;
+}
+
 export interface StoredDocument {
   id: string;
   title: string;
   /** TipTap / ProseMirror document JSON. */
   content: JSONContent;
   createdAt: number;
+  /** Time of the last change to the title or content. Sharing a document does not change it. */
   updatedAt: number;
+  share?: ShareInfo;
 }
 
 interface PinyinDocsDB extends DBSchema {
@@ -57,11 +67,22 @@ export class DocumentStore {
     return doc;
   }
 
-  async update(id: string, changes: Partial<Pick<StoredDocument, 'title' | 'content'>>): Promise<StoredDocument> {
+  /** Fields that are `undefined` are left as they are. Pass `share: null` to remove the link. */
+  async update(
+    id: string,
+    changes: { title?: string; content?: JSONContent; share?: ShareInfo | null },
+  ): Promise<StoredDocument> {
     const tx = this.db.transaction('documents', 'readwrite');
     const existing = await tx.store.get(id);
     if (!existing) throw new Error(`Document ${id} does not exist`);
-    const updated = { ...existing, ...changes, updatedAt: Math.max(this.stamp(), existing.updatedAt + 1) };
+    const updated: StoredDocument = { ...existing };
+    if (changes.title !== undefined) updated.title = changes.title;
+    if (changes.content !== undefined) updated.content = changes.content;
+    if (changes.title !== undefined || changes.content !== undefined) {
+      updated.updatedAt = Math.max(this.stamp(), existing.updatedAt + 1);
+    }
+    if (changes.share === null) delete updated.share;
+    else if (changes.share) updated.share = changes.share;
     await tx.store.put(updated);
     await tx.done;
     return updated;

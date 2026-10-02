@@ -2,9 +2,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import express from 'express';
 import { ExampleInput, GenerationError, type Example, type ExampleGenerator } from './examples.js';
 import { WindowLimiter } from './limits.js';
+import { createSharesRouter, type SharesOptions } from './shares/routes.js';
 
 export interface AppOptions {
   generator: ExampleGenerator;
+  /** Turns on shared links. Leave out to run without them. */
+  shares?: SharesOptions;
   /** Generation requests allowed per client address each minute. Cached answers do not count. */
   perMinute?: number;
   /** Generation requests allowed for the whole server each day. */
@@ -14,12 +17,11 @@ export interface AppOptions {
 
 const CACHE_LIMIT = 5000;
 
-export function createApp({ generator, perMinute = 20, perDay = 1000, now = Date.now }: AppOptions) {
+export function createApp({ generator, shares, perMinute = 20, perDay = 1000, now = Date.now }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   // Behind a reverse proxy, set TRUST_PROXY=1 so the rate limit sees each visitor's own address.
   app.set('trust proxy', process.env.TRUST_PROXY === '1');
-  app.use(express.json({ limit: '4kb' }));
 
   const perClient = new WindowLimiter(perMinute, 60_000, now);
   const overall = new WindowLimiter(perDay, 24 * 60 * 60_000, now);
@@ -30,7 +32,9 @@ export function createApp({ generator, perMinute = 20, perDay = 1000, now = Date
     res.json({ ok: true });
   });
 
-  app.post('/api/examples', async (req, res) => {
+  if (shares) app.use('/api/shares', createSharesRouter({ now, ...shares }));
+
+  app.post('/api/examples', express.json({ limit: '4kb' }), async (req, res) => {
     const parsed = ExampleInput.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request.' });
@@ -85,6 +89,18 @@ export function createApp({ generator, perMinute = 20, perDay = 1000, now = Date
         console.error('Unexpected error while generating examples:', error);
         res.status(500).json({ error: 'Example sentences are not working on this server right now.' });
       }
+    }
+  });
+
+  app.use((error: { type?: string; status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) return next(error);
+    if (error.type === 'entity.too.large') {
+      res.status(413).json({ error: 'The request is too large.' });
+    } else if (error.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'The request is not valid JSON.' });
+    } else {
+      console.error('Unexpected server error:', error);
+      res.status(500).json({ error: 'Something went wrong on the server.' });
     }
   });
 
