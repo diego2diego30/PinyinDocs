@@ -312,3 +312,54 @@ button:hover {
     text-align: left;
   }
 }
+
+.examples {
+  margin-top: 16px;
+}
+
+.examples h3 {
+  margin-top: 0;
+}
+
+.examples button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.sentences {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.sentences li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sentences li:last-child {
+  border-bottom: 0;
+}
+
+.sentences .hanzi {
+  font-family: var(--font-cjk);
+  font-size: 20px;
+}
+
+.sentences .sentence-pinyin {
+  color: var(--tone-3);
+  font-size: 15px;
+}
+
+.sentences .english {
+  color: var(--muted);
+  font-size: 14px;
+}

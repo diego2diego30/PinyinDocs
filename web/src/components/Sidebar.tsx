@@ -1,5 +1,7 @@
 import type { Analysis, CharacterReadings, CharReading, WordInfo } from '../dictionary/analyze';
 import { formatDefinition, numberedToMarked, toneOf, TONE_NAMES, type Tone } from '../dictionary/pinyin';
+import { canHaveExamples } from '../examples/api';
+import { ExampleSentences } from './ExampleSentences';
 
 interface Props {
   analysis: Analysis | null;
@@ -56,7 +58,18 @@ function Definitions({ info }: { info: WordInfo }) {
   );
 }
 
-function Word({ info, large }: { info: WordInfo; large?: boolean }) {
+/** The first definitions of the entries that match the reading in context. The model uses them to pick the right sense. */
+function meaningOf(info: WordInfo): string {
+  const entries = info.matchingCount > 0 ? info.entries.slice(0, info.matchingCount) : info.entries.slice(0, 1);
+  return entries
+    .flatMap((e) => e.definitions.slice(0, 3))
+    .filter((d) => !/^(old |unofficial |archaic |erroneous |ancient )?variant of /.test(d))
+    .map(formatDefinition)
+    .join('; ');
+}
+
+function Word({ info, large, examples }: { info: WordInfo; large?: boolean; examples?: boolean }) {
+  const meaning = meaningOf(info);
   return (
     <section className="word">
       <div className={large ? 'headword large' : 'headword'} lang="zh-Hans">
@@ -65,6 +78,9 @@ function Word({ info, large }: { info: WordInfo; large?: boolean }) {
       <Syllables readings={info.readings} />
       <ToneChanges readings={info.readings} />
       <Definitions info={info} />
+      {examples && meaning && canHaveExamples(info.text) && (
+        <ExampleSentences key={`${info.text}|${meaning}`} word={info.text} meaning={meaning} />
+      )}
     </section>
   );
 }
@@ -119,7 +135,7 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
   } else if (analysis.kind === 'character') {
     body = (
       <>
-        <Word info={analysis.focus} large />
+        <Word info={analysis.focus} large examples />
         {analysis.context && (
           <section className="context">
             <h3>In the word</h3>
@@ -132,7 +148,7 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
   } else if (analysis.kind === 'word') {
     body = (
       <>
-        <Word info={analysis.focus} large />
+        <Word info={analysis.focus} large examples />
         <AllReadings list={analysis.allReadings} current={analysis.focus.readings} />
       </>
     );
