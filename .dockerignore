@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+web/public/dict
+**/test-results
+**/playwright-report
+.env
+.env.*
+!.env.example
+Dockerfile
+docker-compose.yml

@@ -1,0 +1,34 @@
+# Runs the whole site on your computer: http://localhost:8787
+#   docker compose up --build
+# Put ANTHROPIC_API_KEY in a file named .env (see .env.example) to turn on example sentences.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pinyindocs
+      POSTGRES_PASSWORD: pinyindocs
+      POSTGRES_DB: pinyindocs
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pinyindocs -d pinyindocs"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8787:8787"
+    environment:
+      DATABASE_URL: postgres://pinyindocs:pinyindocs@db:5432/pinyindocs
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      EXAMPLES_MODEL: ${EXAMPLES_MODEL:-}
+      EXAMPLES_PER_DAY: ${EXAMPLES_PER_DAY:-50}
+    restart: unless-stopped
+
+volumes:
+  pgdata:

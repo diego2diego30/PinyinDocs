@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createApp } from './app.js';
 import { ClaudeExampleGenerator } from './examples.js';
@@ -25,9 +27,15 @@ if (process.env.DATABASE_URL) {
   store = new MemoryShareStore();
 }
 
+// The built web app sits next to the server, in web/dist, both in the repository and in the Docker image.
+const staticDir = process.env.STATIC_DIR ?? fileURLToPath(new URL('../../web/dist', import.meta.url));
+const serveSite = existsSync(`${staticDir}/index.html`);
+if (!serveSite) console.warn(`No web app found in ${staticDir}. The server answers API requests only. Run "npm run build" first.`);
+
 const port = Number(process.env.PORT ?? 8787);
 createApp({
   generator: new ClaudeExampleGenerator(),
+  staticDir: serveSite ? staticDir : undefined,
   shares: {
     store,
     createPerHour: Number(process.env.SHARES_PER_HOUR ?? 10),
