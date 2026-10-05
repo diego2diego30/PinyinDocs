@@ -28,6 +28,19 @@ interface PinyinDocsDB extends DBSchema {
   };
 }
 
+/**
+ * crypto.randomUUID exists only on HTTPS and localhost. A phone that opens the site at a computer's
+ * Wi-Fi address uses plain HTTP, where only getRandomValues is available.
+ */
+export function newId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 const EMPTY_CONTENT: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 export class DocumentStore {
@@ -62,7 +75,7 @@ export class DocumentStore {
 
   async create(title = 'Untitled script', content: JSONContent = EMPTY_CONTENT): Promise<StoredDocument> {
     const now = this.stamp();
-    const doc: StoredDocument = { id: crypto.randomUUID(), title, content, createdAt: now, updatedAt: now };
+    const doc: StoredDocument = { id: newId(), title, content, createdAt: now, updatedAt: now };
     await this.db.put('documents', doc);
     return doc;
   }

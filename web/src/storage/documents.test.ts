@@ -79,3 +79,29 @@ describe('DocumentStore sharing record', () => {
     expect(shared.updatedAt).toBe(doc.updatedAt);
   });
 });
+
+describe('newId on a page without crypto.randomUUID', () => {
+  it('makes valid, different version 4 ids', async () => {
+    const { newId } = await import('./documents');
+    const real = crypto.randomUUID;
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+    try {
+      const ids = Array.from({ length: 50 }, () => newId());
+      for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(new Set(ids).size).toBe(50);
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: real, configurable: true });
+    }
+  });
+
+  it('can still create documents', async () => {
+    const real = crypto.randomUUID;
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+    try {
+      const doc = await store.create('A');
+      expect(await store.get(doc.id)).toBeDefined();
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: real, configurable: true });
+    }
+  });
+});

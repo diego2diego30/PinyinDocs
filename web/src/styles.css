@@ -299,9 +299,18 @@ button:hover {
   .page {
     padding: 16px;
   }
+  /* On a phone the lookup panel stays at the bottom of the screen, so a highlight shows its result without scrolling. */
   .sidebar {
-    position: static;
-    max-height: none;
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    max-height: 42vh;
+    max-height: 42dvh;
+    z-index: 5;
+    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.18);
+  }
+  .page {
+    min-height: 40vh;
   }
   .topbar {
     flex-wrap: wrap;
