@@ -40,7 +40,7 @@ Node 22 (see `.node-version`).
 - `npm install`, `npm run build`, `npm start`, then open http://localhost:8787.
 - At start, two warnings are normal: no `GEMINI_API_KEY`, and no `DATABASE_URL` (share links then live in memory).
 - Development: `npm run dev:server` and `npm run dev` in two terminals, then http://localhost:5173. Offline mode does not work there. Browser storage is separate for each address.
-- `npm run typecheck`, `npm test`. Web has 83 unit tests. Server has 170; 9 need Postgres and are skipped unless `TEST_DATABASE_URL` is set.
+- `npm run typecheck`, `npm test`. Web has 85 unit tests. Server has 170; 9 need Postgres and are skipped unless `TEST_DATABASE_URL` is set.
 - Browser tests: `npx playwright install chromium` once (it installs outside the project, so ask first), then `npx playwright test` in `web/`. They start the real server.
 
 ## Settings (environment variables)
@@ -61,6 +61,7 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - In browser tests, wait for "Saving..." and then "Saved on this device" before you move the cursor. If not, a late editor update can overwrite the highlight.
 - A function stored in React state must be set as `setState(() => fn)`. Otherwise React calls it.
 - `DocumentStore.update` must ignore fields that are undefined.
+- `crypto.randomUUID`, `navigator.clipboard` and service workers need HTTPS or `localhost`. A phone that opens a computer's Wi-Fi address uses plain HTTP, so the app must not depend on them. `newId()` in `web/src/storage/documents.ts` falls back to `getRandomValues`.
 - A new visitor downloads about 4.3 MB (3.9 MB is the compressed dictionary).
 
 ## Known gaps
@@ -80,3 +81,10 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - The user created a Neon project. The user is setting up a Render Blueprint. Database access has not been tested.
 - Not tested: a real Gemini key, sentence quality from Gemini, Neon access, Render build and start, live lookup, private-window share links, share links after a restart, offline mode, Playwright, Safari, or Firefox.
 - Next step: check CI after the Gemini push. Reload the Render Blueprint form on phase-1-web-mvp. Render needs GEMINI_API_KEY. Then run the live-site checks in README.md.
+
+## State on 2026-10-05 (phone check)
+- Found: over plain HTTP at a non-localhost address, the app showed "Local storage is not available: crypto.randomUUID is not a function". Fixed with `newId()`. Two new unit tests fail without the fix; the file was restored and checked with `git diff`.
+- Changed `web/src/styles.css`: on screens up to 900 px wide, the lookup panel stays at the bottom of the screen. No automated test covers this CSS.
+- Tested in Chromium (phone-size screen, touch) over a non-localhost HTTP address: the editor loads, saving, lookup and share work. The copy-link button cannot copy there and shows a message. Offline mode does not work over plain HTTP.
+- After the merge with the remote branch: typecheck passed. Web: 85 passed. Server: 161 passed, 9 Postgres tests skipped. Playwright: 24 passed.
+- Not tested: a real iPhone, Safari, touch selection handles on iOS, a public tunnel for the phone, a real Gemini key.
