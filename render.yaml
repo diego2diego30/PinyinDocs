@@ -1,0 +1,25 @@
+# Render Blueprint. See README.md, "Deploy on Render with Neon".
+services:
+  - type: web
+    name: pinyindocs
+    runtime: node
+    plan: free
+    # Change this to main after the branch is merged.
+    branch: phase-1-web-mvp
+    # --include=dev: NODE_ENV=production would otherwise skip TypeScript, Vite and cedict-json.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: EXAMPLES_PER_DAY
+        value: "50"
+      # Neon direct connection string (not the pooled one).
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
