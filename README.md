@@ -16,7 +16,7 @@ The settings are in `render.yaml`. The Node version is in `.node-version` (22).
 2. Select **New** > **Blueprint**. Select this repository and the branch `phase-1-web-mvp`.
 3. Render asks for two values:
    - `DATABASE_URL`: the Neon connection string from step 1.
-   - `ANTHROPIC_API_KEY`: your key. Set a spend limit on the key in the Anthropic Console first.
+   - `GEMINI_API_KEY`: your key. Create the key in Google AI Studio. Use a project on the free plan.
 4. Select **Deploy**. The first build takes some minutes.
 5. When the log shows `PinyinDocs server listening`, open the `onrender.com` address.
 
@@ -36,8 +36,10 @@ The server applies the database migrations itself when it starts.
 | `NODE_ENV` | `production` | The server does not start without `DATABASE_URL`. |
 | `TRUST_PROXY` | `1` | Render is a reverse proxy. Without this, all visitors share one rate limit. |
 | `EXAMPLES_PER_DAY` | `50` | Limits the API cost. |
-| `EXAMPLES_MODEL` | not set | Set `claude-haiku-4-5` for lower cost. |
-| `DATABASE_URL`, `ANTHROPIC_API_KEY` | entered in Render | Never put these in the repository. |
+| `EXAMPLES_MODEL` | not set | Default: `gemini-2.5-flash-lite`. |
+| `DATABASE_URL`, `GEMINI_API_KEY` | entered in Render | Never put these in the repository. |
+
+Gemini 2.5 Flash-Lite has a free plan with use limits. Check your limits in Google AI Studio. Google can use free-plan input and output to improve its products. The app sends the selected word and its meaning, not the whole script. See https://ai.google.dev/gemini-api/docs/pricing.
 
 ### Limits of the free plans
 

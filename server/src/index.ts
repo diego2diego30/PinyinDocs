@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createApp } from './app.js';
-import { ClaudeExampleGenerator } from './examples.js';
+import { GeminiExampleGenerator } from './examples.js';
 import { migrate } from './migrate.js';
 import { PostgresShareStore } from './shares/postgres.js';
 import { MemoryShareStore, type ShareStore } from './shares/store.js';
 
-if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+if (!process.env.GEMINI_API_KEY) {
   console.warn(
-    'ANTHROPIC_API_KEY is not set. Example sentences will fail until the server has Anthropic credentials.',
+    'GEMINI_API_KEY is not set. Example sentences will fail until the server has a Gemini API key.',
   );
 }
 
@@ -34,7 +34,7 @@ if (!serveSite) console.warn(`No web app found in ${staticDir}. The server answe
 
 const port = Number(process.env.PORT ?? 8787);
 createApp({
-  generator: new ClaudeExampleGenerator(),
+  generator: new GeminiExampleGenerator(),
   staticDir: serveSite ? staticDir : undefined,
   shares: {
     store,

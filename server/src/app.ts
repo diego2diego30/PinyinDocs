@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { SentenceAPIError } from './examples.js';
 import compression from 'compression';
 import express from 'express';
 import path from 'node:path';
@@ -81,15 +81,15 @@ export function createApp({ generator, shares, staticDir, perMinute = 20, perDay
     } catch (error) {
       if (error instanceof GenerationError) {
         res.status(502).json({ error: error.message });
-      } else if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-        console.error('Anthropic credentials were rejected:', error.message);
+      } else if (error instanceof SentenceAPIError && [400, 401, 403].includes(error.status)) {
+        console.error('Gemini credentials or request settings were rejected.');
         res.status(503).json({ error: 'Example sentences are not set up on this server.' });
-      } else if (error instanceof Anthropic.RateLimitError) {
+      } else if (error instanceof SentenceAPIError && error.status === 429) {
         res.status(503).set('Retry-After', '30').json({ error: 'The sentence service is busy. Try again soon.' });
-      } else if (error instanceof Anthropic.APIConnectionError) {
+      } else if (error instanceof SentenceAPIError && error.status === 0) {
         res.status(502).json({ error: 'The sentence service could not be reached. Try again.' });
-      } else if (error instanceof Anthropic.APIError) {
-        console.error(`Anthropic API error ${error.status}:`, error.message);
+      } else if (error instanceof SentenceAPIError) {
+        console.error(`Gemini API error ${error.status}.`);
         res.status(502).json({ error: 'The sentence service returned an error. Try again.' });
       } else {
         console.error('Unexpected error while generating examples:', error);

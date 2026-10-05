@@ -1,10 +1,11 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { ClaudeExampleGenerator, ExampleInput, GenerationError, selectExamples } from './examples.js';
+import { GeminiExampleGenerator, ExampleInput, GenerationError, selectExamples } from './examples.js';
 
-function fakeClient(response: { parsed_output: unknown; stop_reason?: string }) {
-  const parse = vi.fn().mockResolvedValue({ stop_reason: 'end_turn', ...response });
-  return { client: { beta: { messages: { parse } } } as unknown as Pick<Anthropic, 'beta'>, parse };
+function fakeRequest(body: unknown, status = 200) {
+  return vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+}
+function result(sentences: unknown = good) {
+  return { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ sentences }) }] } }] };
 }
 
 const good = [
@@ -52,45 +53,42 @@ describe('selectExamples', () => {
   });
 });
 
-describe('ClaudeExampleGenerator', () => {
-  it('asks for structured output at low effort with refusal fallbacks, and sends the word as data', async () => {
-    const { client, parse } = fakeClient({ parsed_output: { sentences: good } });
-    const examples = await new ClaudeExampleGenerator(client).generate({ word: '是', meaning: 'to be' });
-
-    expect(examples).toHaveLength(3);
-    const params = parse.mock.calls[0][0];
-    expect(params.model).toBe('claude-opus-5-5');
-    expect(params.betas).toEqual(['server-side-fallback-2026-07-01']);
-    expect(params.fallbacks).toBe('default');
-    expect(params.output_config.effort).toBe('low');
-    expect(params.output_config.format).toBeDefined();
-    expect(params).not.toHaveProperty('thinking');
-    expect(params.system).not.toContain('to be');
-    expect(JSON.parse(params.messages[0].content)).toEqual({ word: '是', meaning: 'to be' });
+describe('GeminiExampleGenerator', () => {
+  it('uses Gemini JSON output and sends the word as data', async () => {
+    const request = fakeRequest(result());
+    expect(await new GeminiExampleGenerator(request, undefined, 'test-key').generate({ word: '是', meaning: 'to be' })).toEqual(good);
+    const [url, init] = request.mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent');
+    expect(url).not.toContain('test-key');
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json', 'x-goog-api-key': 'test-key' });
+    const body = JSON.parse(init?.body as string);
+    expect(body.generationConfig.responseMimeType).toBe('application/json');
+    expect(body.generationConfig.responseJsonSchema.required).toContain('sentences');
+    expect(body.generationConfig.maxOutputTokens).toBe(1024);
+    expect(body.systemInstruction.parts[0].text).not.toContain('to be');
+    expect(JSON.parse(body.contents[0].parts[0].text)).toEqual({ word: '是', meaning: 'to be' });
   });
-
-  it('removes unusable sentences from the model output', async () => {
-    const { client } = fakeClient({
-      parsed_output: { sentences: [{ hanzi: 'No Chinese here', english: 'x' }, good[0]] },
-    });
-    expect(await new ClaudeExampleGenerator(client).generate({ word: '是' })).toEqual([good[0]]);
+  it('filters unusable sentences', async () => {
+    expect(await new GeminiExampleGenerator(fakeRequest(result([{ hanzi: 'hello', english: 'x' }, good[0]])), undefined, 'test').generate({ word: '是' })).toEqual([good[0]]);
   });
-
-  it('fails clearly when the model refuses', async () => {
-    const { client } = fakeClient({ parsed_output: null, stop_reason: 'refusal' });
-    await expect(new ClaudeExampleGenerator(client).generate({ word: '是' })).rejects.toThrow(GenerationError);
+  it.each([{}, { candidates: [{ finishReason: 'SAFETY' }] }, result([]), result([{ hanzi: '你好', english: 'Hello' }]), result([{ hanzi: 1, english: 'bad' }])])('rejects missing, blocked, or invalid output: %j', async body => {
+    await expect(new GeminiExampleGenerator(fakeRequest(body), undefined, 'test').generate({ word: '是' })).rejects.toThrow(GenerationError);
   });
-
-  it('fails clearly when nothing usable comes back', async () => {
-    for (const parsed_output of [null, { sentences: [] }, { sentences: [{ hanzi: '你好', english: 'Hello' }] }]) {
-      const { client } = fakeClient({ parsed_output });
-      await expect(new ClaudeExampleGenerator(client).generate({ word: '是' })).rejects.toThrow(/usable sentences/);
-    }
+  it.each([400, 401, 403, 429, 500])('keeps HTTP status %i without provider details', async status => {
+    await expect(new GeminiExampleGenerator(fakeRequest({ error: 'private data' }, status), undefined, 'test').generate({ word: '是' })).rejects.toMatchObject({ status, message: `Sentence API failed with status ${status}.` });
   });
-
-  it('uses the model from the constructor when one is given', async () => {
-    const { client, parse } = fakeClient({ parsed_output: { sentences: good } });
-    await new ClaudeExampleGenerator(client, 'claude-haiku-4-5').generate({ word: '是' });
-    expect(parse.mock.calls[0][0].model).toBe('claude-haiku-4-5');
+  it('maps network errors without leaking their details', async () => {
+    const request = vi.fn<typeof fetch>().mockRejectedValue(new Error('private key'));
+    await expect(new GeminiExampleGenerator(request, undefined, 'test').generate({ word: '是' })).rejects.toMatchObject({ status: 0 });
+  });
+  it('does not call Gemini without a key', async () => {
+    const request = fakeRequest(result());
+    await expect(new GeminiExampleGenerator(request, undefined, '').generate({ word: '是' })).rejects.toMatchObject({ status: 401 });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it('uses a model from the constructor', async () => {
+    const request = fakeRequest(result());
+    await new GeminiExampleGenerator(request, 'gemini-2.5-flash', 'test').generate({ word: '是' });
+    expect(request.mock.calls[0][0]).toContain('/gemini-2.5-flash:generateContent');
   });
 });
