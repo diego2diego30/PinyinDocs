@@ -4,8 +4,7 @@ services:
     name: pinyindocs
     runtime: node
     plan: free
-    # Change this to main after the branch is merged.
-    branch: phase-1-web-mvp
+    branch: main
     # --include=dev: NODE_ENV=production would otherwise skip TypeScript, Vite and cedict-json.
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start

@@ -13,7 +13,7 @@ The settings are in `render.yaml`. The Node version is in `.node-version` (22).
 ### 2. Make the web service on Render
 
 1. Sign in at https://render.com with GitHub. Give Render access to this repository.
-2. Select **New** > **Blueprint**. Select this repository and the branch `phase-1-web-mvp`.
+2. Select **New** > **Blueprint**. Select this repository and the branch `main`.
 3. Render asks for two values:
    - `DATABASE_URL`: the Neon connection string from step 1.
    - `GEMINI_API_KEY`: your key. Create the key in Google AI Studio. Use a project on the free plan.

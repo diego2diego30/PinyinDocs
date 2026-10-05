@@ -54,7 +54,7 @@ Node 22 (see `.node-version`).
 Target: Render free (web service) with Neon free (Postgres). See `render.yaml` and the README.
 - Build command: `npm ci --include=dev && npm run build`. With `NODE_ENV=production`, a plain `npm ci` skips the dev packages, and the build fails.
 - Use the Neon direct connection string, not the pooled one (`-pooler`). The migration code needs a session lock.
-- `render.yaml` deploys branch `phase-1-web-mvp`. Change it to `main` after the merge.
+- `render.yaml` deploys branch `main`.
 - Docker was removed on purpose. Heroku and Azure F1 were rejected (card needed; 165 MB/day bandwidth).
 
 ## Lessons
@@ -88,3 +88,4 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - Tested in Chromium (phone-size screen, touch) over a non-localhost HTTP address: the editor loads, saving, lookup and share work. The copy-link button cannot copy there and shows a message. Offline mode does not work over plain HTTP.
 - After the merge with the remote branch: typecheck passed. Web: 85 passed. Server: 161 passed, 9 Postgres tests skipped. Playwright: 24 passed.
 - Not tested: a real iPhone, Safari, touch selection handles on iOS, a public tunnel for the phone, a real Gemini key.
+- Pull request #1 was merged into `main` (merge commit 8700b86). CI passed on the PR head. `render.yaml` now deploys `main`. A Render Blueprint made from `phase-1-web-mvp` must be linked to `main` in Render.
