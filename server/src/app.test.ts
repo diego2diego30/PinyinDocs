@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { SentenceAPIError } from './examples.js';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppOptions } from './app.js';
@@ -13,7 +13,7 @@ function setup(generate: (...args: never[]) => Promise<Example[]> = async () => 
 }
 
 const apiError = (status: number) =>
-  Anthropic.APIError.generate(status, { error: { type: 'x', message: 'boom' } }, 'boom', new Headers());
+  new SentenceAPIError(status);
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -105,7 +105,7 @@ describe('POST /api/examples', () => {
     });
   });
 
-  describe('errors from the Anthropic API', () => {
+  describe('errors from the Gemini API', () => {
     it.each([
       [401, 503, /not set up/],
       [403, 503, /not set up/],
@@ -124,7 +124,7 @@ describe('POST /api/examples', () => {
 
     it('maps a connection failure to 502', async () => {
       const { post } = setup(async () => {
-        throw new Anthropic.APIConnectionError({ message: 'offline' });
+        throw new SentenceAPIError(0);
       });
       expect((await post({ word: '是' })).status).toBe(502);
     });

@@ -1,5 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 
 export const ExampleInput = z.object({
@@ -60,32 +58,58 @@ export function selectExamples(word: string, candidates: Example[]): Example[] {
   return kept.slice(0, MAX_SENTENCES);
 }
 
-export class ClaudeExampleGenerator implements ExampleGenerator {
-  private client: Pick<Anthropic, 'beta'> | undefined;
-
-  constructor(
-    client?: Pick<Anthropic, 'beta'>,
-    private readonly model = process.env.EXAMPLES_MODEL || 'claude-opus-5-5',
-  ) {
-    this.client = client;
+export class SentenceAPIError extends Error {
+  constructor(public readonly status: number) {
+    super(`Sentence API failed with status ${status}.`);
   }
+}
+
+export class GeminiExampleGenerator implements ExampleGenerator {
+  constructor(
+    private readonly request: typeof fetch = fetch,
+    private readonly model = process.env.EXAMPLES_MODEL || 'gemini-2.5-flash-lite',
+    private readonly apiKey = process.env.GEMINI_API_KEY,
+  ) {}
 
   async generate({ word, meaning }: ExampleInput): Promise<Example[]> {
-    // Created on first use so the server can start without credentials.
-    this.client ??= new Anthropic();
-    const response = await this.client.beta.messages.parse({
-      model: this.model,
-      max_tokens: 16000,
-      // If the safety classifiers decline, the API retries on a fallback model in the same call.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: SYSTEM_PROMPT,
-      output_config: { effort: 'low', format: zodOutputFormat(OutputSchema) },
-      messages: [{ role: 'user', content: JSON.stringify({ word, meaning: meaning ?? null }) }],
-    });
-
-    if (response.stop_reason === 'refusal') throw new GenerationError('The model declined to write sentences for this word.');
-    const examples = selectExamples(word, response.parsed_output?.sentences ?? []);
+    if (!this.apiKey) throw new SentenceAPIError(401);
+    let response: Response;
+    try {
+      response = await this.request(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: [{ role: 'user', parts: [{ text: JSON.stringify({ word, meaning: meaning ?? null }) }] }],
+            generationConfig: {
+              maxOutputTokens: 1024,
+              responseMimeType: 'application/json',
+              responseJsonSchema: z.toJSONSchema(OutputSchema),
+            },
+          }),
+        },
+      );
+    } catch {
+      throw new SentenceAPIError(0);
+    }
+    // Never log the provider body. It can contain private request data.
+    if (!response.ok) throw new SentenceAPIError(response.status);
+    let output: z.infer<typeof OutputSchema>;
+    try {
+      const body = await response.json() as {
+        candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+      };
+      const candidate = body.candidates?.[0];
+      if (candidate?.finishReason !== 'STOP') throw new Error('Incomplete response');
+      const text = candidate.content?.parts?.filter(part => !part.thought).map(part => part.text ?? '').join('') ?? '';
+      output = OutputSchema.parse(JSON.parse(text));
+    } catch {
+      throw new GenerationError('No usable sentences were generated. Try again.');
+    }
+    const examples = selectExamples(word, output.sentences);
     if (!examples.length) throw new GenerationError('No usable sentences were generated. Try again.');
     return examples;
   }
