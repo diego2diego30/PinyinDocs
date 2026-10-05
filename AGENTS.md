@@ -10,6 +10,18 @@
 - After a code change, prove that a new test can fail: break the code on purpose, see the test fail, restore the file, and check it with `git diff`.
 - `GEMINI_API_KEY` is secret. Paid plans cost money. Never print it, log it or commit it. Do not commit `.env`.
 
+## Git workflow on the user's machine
+The user develops on this machine. These steps keep the repository safe. The rules above still apply: ask before you commit, push or open a pull request.
+- Before you start, run `git status`. If files are changed, do not pull over them. Tell the user.
+- Update `main`: `git fetch origin`, `git checkout main`, `git pull --ff-only`, `npm install`, `npm run build`. If `git pull --ff-only` fails, stop and tell the user. Do not merge or reset.
+- Never commit on `main`. Make a branch from `main`: `git checkout -b <short-name>`.
+- Before a commit: `npm run typecheck` and `npm test`. Run `git status` and `git diff`. Do not add `.env` or other secrets.
+- To send the work, when the user asks: `git push -u origin <branch>`, then `gh pr create --base main`. Do not merge the pull request unless the user asks.
+- To switch branch with changed files, run `git stash push -u -m "<why>"`. Run `git stash pop` after. Tell the user.
+- After a pull request is merged: `git checkout main`, `git pull --ff-only`, `git branch -d <branch>`.
+- Never use: `git push --force`, `git reset --hard`, `git clean -fd`, `git checkout .`, `git restore .`, `git branch -D`, `git commit --no-verify`. Never rebase a branch that is already pushed.
+- If a command fails and you do not know why, stop. Send the exact error to the user.
+
 ## What the app does
 A web editor for scripts for a Chinese class. When the user highlights Chinese text, the sidebar shows:
 - the pinyin as spoken in that sentence, with tone changes (一 is yī, but yí before a 4th tone),
