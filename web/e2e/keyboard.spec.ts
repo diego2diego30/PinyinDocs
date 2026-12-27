@@ -66,18 +66,24 @@ test('shows one thin row above the keyboard, and does not follow page movement',
   await expect(row).toHaveText(/你还\s*nǐ hái/);
 
   await page.waitForTimeout(400); // The jump for a new result ends first.
-  // iOS sends these events while it moves the page. Before, the card moved with each one.
-  const tops = await record(page, 'app', () =>
-    page.evaluate(async () => {
-      for (const offset of [40, 120, 200, 90]) {
+  const report = (offsets: number[]) => () =>
+    page.evaluate(async (offsets) => {
+      for (const offset of offsets) {
         Object.defineProperty(visualViewport, 'offsetTop', { get: () => offset, configurable: true });
         visualViewport!.dispatchEvent(new Event('scroll'));
         await new Promise((r) => setTimeout(r, 60));
       }
-    }),
-  );
-  // The app moves with the visible area, and the card keeps its place in the app.
+    }, offsets);
+  // iOS reports this while the keyboard opens, and the screen does not move. Before, the whole app jumped.
+  const tops = await record(page, 'screen', report([370, 330, 260, 90, 0]));
   expect(new Set(tops.map(Math.round))).toEqual(new Set([expected]));
+  const app = page.locator('.app');
+  await expect(app).toHaveCSS('top', '0px');
+  // A movement that stays is real, so the app follows it.
+  await report([120])();
+  await expect(app).toHaveCSS('top', '120px');
+  await report([0])();
+  await expect(app).toHaveCSS('top', '0px');
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
@@ -146,4 +152,23 @@ test('scrolls the script and not the page, and keeps the cursor above the card',
   await expect.poll(async () => { const b = (await last.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(await top(page));
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   expect(await page.locator('.page').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test('a tap gives the focus without page movement and puts the cursor at the tap', async ({ page }) => {
+  await write(page, ['你好谢谢']);
+  await page.locator('.editor-surface').blur();
+  await page.evaluate(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      if (this.matches('.editor-surface')) (window as any).focusOptions = options;
+      focus.call(this, options);
+    };
+  });
+  const line = (await page.locator('.editor-surface p').boundingBox())!;
+  await page.touchscreen.tap(line.x + 44, line.y + line.height / 2);
+  await expect(page.locator('.editor-surface')).toBeFocused();
+  expect(await page.evaluate(() => (window as any).focusOptions)).toEqual({ preventScroll: true });
+  await page.waitForTimeout(100);
+  await page.keyboard.insertText('们');
+  await expect(page.locator('.editor-surface')).toHaveText('你好们谢谢');
 });

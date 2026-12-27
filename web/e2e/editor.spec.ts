@@ -48,6 +48,21 @@ test('explains a tone change', async ({ page }) => {
   await expect(page.locator('.note').first()).toContainText('yī');
 });
 
+test('shows a reading once, and puts another form of the character under "Also"', async ({ page }) => {
+  await write(page, '你有一个');
+  await highlight(page, 0, 1);
+  const word = page.locator('.word').first();
+  await expect(word.locator('.syllables')).toHaveText('nǐ');
+  await expect(word.locator('.entry')).toHaveCount(2);
+  await expect(word.locator('.entry .pinyin')).toHaveCount(0);
+  await expect(word.locator('.also')).toHaveText('Also 妳');
+
+  // The dictionary reading stays when it is not the spoken one.
+  await highlight(page, 2, 1);
+  await expect(word.locator('.syllables')).toHaveText('yí');
+  await expect(word.locator('.entry .pinyin').first()).toHaveText('yī');
+});
+
 test('describes a highlighted word and a longer phrase', async ({ page }) => {
   await write(page, '我喜欢学习中文。');
   await highlight(page, 1, 2);

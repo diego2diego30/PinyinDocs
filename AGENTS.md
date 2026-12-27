@@ -75,6 +75,7 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - `DocumentStore.update` must ignore fields that are undefined.
 - `crypto.randomUUID`, `navigator.clipboard` and service workers need HTTPS or `localhost`. A phone that opens a computer's Wi-Fi address uses plain HTTP, so the app must not depend on them. `newId()` in `web/src/storage/documents.ts` falls back to `getRandomValues`.
 - iOS moves the page when the keyboard opens and reports the new size late. On phones the app is fixed to the visible area and only `.page` scrolls. `web/src/components/useCard.ts` sets the size. Do not position the card from scroll events.
+- While the keyboard opens, `visualViewport.offsetTop` can be about 370 px for a moment although the screen did not move. Do not use it before the events have stopped.
 - iOS draws its Cut/Copy menu above all web content. The card clears the browser selection when it opens, and `lookupMark.ts` marks the text instead.
 - A new visitor downloads about 4.3 MB (3.9 MB is the compressed dictionary).
 

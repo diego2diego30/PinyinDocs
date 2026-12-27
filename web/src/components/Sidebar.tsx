@@ -43,12 +43,22 @@ function Definitions({ info }: { info: WordInfo }) {
   if (!info.entries.length) return <p className="muted">This text is not in the dictionary.</p>;
   const matching = info.matchingCount > 0;
   const shown = (matching ? info.entries.slice(0, info.matchingCount) : info.entries).slice(0, 3);
+  // The reading stands above the definitions, so show it here only when it is different.
+  const heading = info.readings.map((r) => r.spoken).join(' ');
+  const readings = shown.map((entry) => numberedToMarked(entry.pinyin));
   return (
     <>
       {!matching && <p className="muted">No entry matches the reading in this sentence. Other readings:</p>}
       {shown.map((entry, i) => (
         <div key={i} className="entry">
-          <span className={`pinyin tone-${toneOf(entry.pinyin.split(' ')[0])}`}>{numberedToMarked(entry.pinyin)}</span>
+          {readings[i] !== heading && readings[i] !== readings[i - 1] && (
+            <span className={`pinyin tone-${toneOf(entry.pinyin.split(' ')[0])}`}>{readings[i]}</span>
+          )}
+          {readings[i] === readings[i - 1] && (
+            <span className="muted also">
+              Also{entry.traditional !== info.text && <span lang="zh-Hant"> {entry.traditional}</span>}
+            </span>
+          )}
           <ol>
             {entry.definitions.slice(0, 6).map((d, j) => (
               <li key={j}>{formatDefinition(d)}</li>

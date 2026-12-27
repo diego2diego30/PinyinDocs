@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DeleteDialog } from './components/DeleteDialog';
 import { Editor } from './components/Editor';
+import { Menu } from './components/Menu';
 import { ShareDialog } from './components/ShareDialog';
 import { Sidebar } from './components/Sidebar';
 import { deleteShare, ShareError } from './shares/api';
@@ -25,6 +26,7 @@ export default function App() {
   const [fatal, setFatal] = useState<string>();
 
   const pending = useRef<Pending | null>(null);
+  const titleField = useRef<HTMLInputElement>(null);
   const timer = useRef<number>(undefined);
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar editor-bar">
         <h1>PinyinDocs</h1>
         <select aria-label="Choose script" value={current.id} onChange={(e) => void open(e.target.value)}>
           {docs.map((d) => (
@@ -144,11 +146,21 @@ export default function App() {
             </option>
           ))}
         </select>
-        <button onClick={() => void create()}>New script</button>
-        {HAS_SERVER && <button onClick={() => setSharing(true)}>{current.share ? 'Shared' : 'Share'}</button>}
-        <button className="danger" onClick={() => setDeleting(true)}>
-          Delete
-        </button>
+        <Menu>
+          <button onClick={() => void create()}>New script</button>
+          <button
+            onClick={() => {
+              titleField.current?.focus();
+              titleField.current?.select();
+            }}
+          >
+            Rename
+          </button>
+          {HAS_SERVER && <button onClick={() => setSharing(true)}>{current.share ? 'Shared' : 'Share'}</button>}
+          <button className="danger" onClick={() => setDeleting(true)}>
+            Delete
+          </button>
+        </Menu>
         <span className={`save save-${saveState}`} role="status">
           {{ saved: 'Saved on this device', saving: 'Saving…', error: 'Could not save' }[saveState]}
         </span>
@@ -156,6 +168,7 @@ export default function App() {
       <main className="workspace">
         <section className="page">
           <input
+            ref={titleField}
             className="title"
             aria-label="Script title"
             value={current.title}

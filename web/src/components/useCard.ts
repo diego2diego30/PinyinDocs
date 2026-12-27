@@ -7,6 +7,8 @@ const isPhone = () => window.matchMedia('(max-width: 900px)').matches;
 const START_DISTANCE = 8;
 /** A browser toolbar is smaller than this. A keyboard is larger. */
 const KEYBOARD_MIN_HEIGHT = 120;
+/** Longer than the keyboard animation of iOS. */
+const SETTLE_MS = 500;
 
 /** Changes the layout, then lets the card slide from its old place on the screen to its new place. */
 function glide(el: HTMLElement, change: () => void) {
@@ -141,6 +143,7 @@ export function useCard(content: unknown) {
    * On a phone the app is as high as the area that the keyboard leaves free (see styles.css), and iOS must
    * not move the page. The open card ignores the keyboard, because the keyboard closes at that moment.
    */
+  const settling = useRef<number>(undefined);
   const fitScreen = useCallback(() => {
     const viewport = window.visualViewport;
     const el = card.current;
@@ -150,16 +153,20 @@ export function useCard(content: unknown) {
     const covered = Math.max(window.innerHeight, root.clientHeight) - viewport.height;
     const keyboard = isPhone() && !openNow.current && covered > KEYBOARD_MIN_HEIGHT;
     const height = keyboard ? `${viewport.height}px` : '';
-    const top = keyboard && viewport.offsetTop ? `${viewport.offsetTop}px` : '';
     const style = root.style;
-    if (style.getPropertyValue('--app-height') === height) {
-      // Only the position is new, so the app and the card move together.
-      style.setProperty('--app-top', top);
-      return;
+    // While the keyboard opens, iOS reports a page movement that is not on the screen, and takes it back.
+    // So follow the page only if it is still at the wrong place when all events have stopped.
+    window.clearTimeout(settling.current);
+    if (!keyboard || !viewport.offsetTop) style.setProperty('--app-top', '');
+    else {
+      settling.current = window.setTimeout(
+        () => style.setProperty('--app-top', viewport.offsetTop ? `${viewport.offsetTop}px` : ''),
+        SETTLE_MS,
+      );
     }
+    if (style.getPropertyValue('--app-height') === height) return;
     glide(el, () => {
       style.setProperty('--app-height', height);
-      style.setProperty('--app-top', top);
       root.toggleAttribute('data-keyboard', keyboard);
     });
     if (keyboard) showCursor();
@@ -172,6 +179,7 @@ export function useCard(content: unknown) {
     return () => {
       viewport?.removeEventListener('resize', fitScreen);
       viewport?.removeEventListener('scroll', fitScreen);
+      window.clearTimeout(settling.current);
       const root = document.documentElement;
       root.removeAttribute('data-keyboard');
       root.style.removeProperty('--app-height');

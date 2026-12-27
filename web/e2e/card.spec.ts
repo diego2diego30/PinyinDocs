@@ -76,6 +76,7 @@ test('opens with a swipe up and closes with a swipe down', async ({ page }) => {
 });
 
 test('keeps the result in a shared script when the card opens', async ({ page }) => {
+  await page.getByRole('button', { name: 'More' }).tap();
   await page.getByRole('button', { name: 'Share' }).tap();
   const dialog = page.getByRole('dialog', { name: 'Share this script' });
   await dialog.getByRole('button', { name: 'Create link' }).tap();
