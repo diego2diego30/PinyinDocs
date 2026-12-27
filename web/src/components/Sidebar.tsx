@@ -158,7 +158,8 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
   } else {
     body = (
       <>
-        <div className="headword large" lang="zh-Hans">
+        {/* A long highlight, such as the whole script, must not fill the panel. */}
+        <div className={analysis.text.length > 12 ? 'headword' : 'headword large'} lang="zh-Hans">
           {analysis.text}
         </div>
         <p className="muted">Words in this highlight:</p>

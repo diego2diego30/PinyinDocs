@@ -1,9 +1,9 @@
 import { EditorContent, useEditor, type Editor as TipTapEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 export interface EditorSelection {
-  /** Text of the paragraph that holds the start of the highlight. */
+  /** Text of the paragraphs that the highlight touches, with a line break between them. */
   paragraph: string;
   /** UTF-16 offsets of the highlight inside `paragraph`. */
   start: number;
@@ -18,14 +18,27 @@ interface Props {
   onSelection: (selection: EditorSelection | null) => void;
 }
 
+/** Reads any highlight: a drag, the keyboard, or "select all". */
 function readSelection(editor: TipTapEditor): EditorSelection | null {
-  const { $from, $to, empty } = editor.state.selection;
-  const parent = $from.parent;
-  if (empty || !parent.isTextblock) return null;
-  const end = $to.parent === parent ? $to.parentOffset : parent.content.size;
-  // Line breaks count as one character, the same as in the editor positions.
-  const paragraph = parent.textBetween(0, parent.content.size, undefined, '\n');
-  return { paragraph, start: $from.parentOffset, end };
+  const { doc, selection } = editor.state;
+  const { from, to, empty } = selection;
+  if (empty) return null;
+  const lines: string[] = [];
+  let length = 0;
+  let start = 0;
+  let end = 0;
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) return true;
+    // Line breaks count as one character, the same as in the editor positions.
+    const text = node.textBetween(0, node.content.size, undefined, '\n');
+    const first = pos + 1;
+    if (!lines.length) start = Math.max(0, from - first);
+    end = length + Math.min(node.content.size, Math.max(0, to - first));
+    lines.push(text);
+    length += text.length + 1;
+    return false;
+  });
+  return lines.length ? { paragraph: lines.join('\n'), start, end } : null;
 }
 
 export function Editor({ initial, editable = true, onChange, onSelection }: Props) {
@@ -47,6 +60,23 @@ export function Editor({ initial, editable = true, onChange, onSelection }: Prop
     onUpdate: ({ editor }) => callbacks.current.onChange(editor.getJSON()),
     onSelectionUpdate: ({ editor }) => callbacks.current.onSelection(readSelection(editor)),
   });
+
+  // "Select all" must find the script also when the cursor is not in it, and in a read-only script.
+  useEffect(() => {
+    if (!editor) return;
+    const onKey = (e: KeyboardEvent) => {
+      // The editor handles its own keys first.
+      if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() !== 'a') return;
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog')) return;
+      e.preventDefault();
+      editor.commands.selectAll();
+      if (editor.isEditable) editor.commands.focus();
+      else window.getSelection()?.selectAllChildren(editor.view.dom);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [editor]);
 
   return <EditorContent editor={editor} />;
 }
