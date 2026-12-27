@@ -91,6 +91,26 @@ button:hover {
   color: var(--accent);
 }
 
+/* Apple HIG: controls are 44 pt high, with 12 pt between them. */
+.topbar button,
+.topbar select {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+}
+
+/* Safari ignores the height and padding of its own menu style, so draw the arrows here. */
+.topbar select {
+  max-width: 240px;
+  padding-right: 36px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%238a847d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  text-overflow: ellipsis;
+}
+
 .save {
   font-size: 13px;
   color: var(--muted);
