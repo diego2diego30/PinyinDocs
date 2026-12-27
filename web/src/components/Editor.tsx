@@ -1,6 +1,7 @@
 import { EditorContent, useEditor, type Editor as TipTapEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef } from 'react';
+import { LookupMark } from './lookupMark';
 
 export interface EditorSelection {
   /** Text of the paragraphs that the highlight touches, with a line break between them. */
@@ -46,7 +47,7 @@ export function Editor({ initial, editable = true, onChange, onSelection }: Prop
   callbacks.current = { onChange, onSelection };
 
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: [StarterKit, LookupMark],
     content: initial,
     editable,
     editorProps: {

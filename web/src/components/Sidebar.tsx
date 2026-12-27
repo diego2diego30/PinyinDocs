@@ -120,6 +120,26 @@ function AllReadings({ list, current }: { list: CharacterReadings[]; current: Ch
   );
 }
 
+/** One line for the closed card while the keyboard takes most of the screen. */
+function Summary({ analysis }: { analysis: Analysis | null }) {
+  if (!analysis) return <span className="muted">Highlight Chinese text to see its pinyin.</span>;
+  const readings = analysis.kind === 'phrase' ? analysis.words.flatMap((w) => w.readings) : analysis.focus.readings;
+  return (
+    <>
+      <span className="summary-text" lang="zh-Hans">
+        {analysis.text}
+      </span>
+      <span className="summary-pinyin">
+        {readings.map((r, i) => (
+          <span key={i} className={`tone-${r.spokenTone}`}>
+            {r.spoken}{' '}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
 export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }: Props) {
   const { card, body: cardBody, open, setOpen, close } = useCard(analysis);
   let body;
@@ -162,6 +182,7 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
         <div className={analysis.text.length > 12 ? 'headword' : 'headword large'} lang="zh-Hans">
           {analysis.text}
         </div>
+        <Syllables readings={analysis.words.flatMap((w) => w.readings)} />
         <p className="muted">Words in this highlight:</p>
         {analysis.words.map((w, i) => (
           <Word key={i} info={w} />
@@ -191,6 +212,9 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
         >
           <span aria-hidden="true" />
         </button>
+        <div className="card-summary" aria-hidden="true" onClick={() => setOpen(true)}>
+          <Summary analysis={analysis} />
+        </div>
         <div ref={cardBody} className="card-body" onClick={() => setOpen(true)} onFocus={() => setOpen(true)}>
           {body}
           <footer>

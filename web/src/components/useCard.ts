@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { endsOpen, resist } from './cardMotion';
 
 /** The same width as the phone layout in styles.css. */
@@ -7,6 +7,37 @@ const isPhone = () => window.matchMedia('(max-width: 900px)').matches;
 const START_DISTANCE = 8;
 /** A browser toolbar is smaller than this. A keyboard is larger. */
 const KEYBOARD_MIN_HEIGHT = 120;
+
+/** Changes the layout, then lets the card slide from its old place on the screen to its new place. */
+function glide(el: HTMLElement, change: () => void) {
+  const before = el.getBoundingClientRect().top;
+  change();
+  if (el.dataset.dragging) return;
+  el.style.transition = 'none';
+  el.style.transform = '';
+  const target = el.getBoundingClientRect().top;
+  const { m42 } = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+  el.style.transform = `translateY(${m42 + before - target}px)`;
+  el.getBoundingClientRect(); // The browser must see the start position, or it does not animate.
+  el.style.transition = '';
+  el.style.transform = '';
+}
+
+/** Scrolls the script so that the keyboard and the card do not hide the cursor. */
+function showCursor() {
+  const page = document.activeElement?.closest('.page');
+  const selection = window.getSelection();
+  if (!page || !selection?.focusNode) return;
+  const node = selection.focusNode;
+  const range = document.createRange();
+  range.setStart(node, selection.focusOffset);
+  // An empty line gives an empty rectangle, so use the line itself.
+  const own = range.getBoundingClientRect();
+  const line = node instanceof Element ? node : node.parentElement!;
+  const bottom = own.height ? own.bottom : line.getBoundingClientRect().bottom;
+  const hidden = bottom + 16 - page.getBoundingClientRect().bottom;
+  if (hidden > 0) page.scrollTop += hidden;
+}
 
 /**
  * On a phone the lookup panel is a card at the bottom of the screen. A tap or a swipe up opens it.
@@ -91,9 +122,6 @@ export function useCard(content: unknown) {
       if (body.current && isPhone()) body.current.scrollTop = 0;
       return;
     }
-    // Close the keyboard so the open card can use the full screen.
-    const active = document.activeElement;
-    if (isPhone() && active instanceof HTMLElement && !card.current?.contains(active)) active.blur();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -109,24 +137,58 @@ export function useCard(content: unknown) {
     });
   }, [content]);
 
-  // iOS does not move fixed elements above the keyboard, so the card must do it.
-  useEffect(() => {
+  /**
+   * On a phone the app is as high as the area that the keyboard leaves free (see styles.css), and iOS must
+   * not move the page. The open card ignores the keyboard, because the keyboard closes at that moment.
+   */
+  const fitScreen = useCallback(() => {
     const viewport = window.visualViewport;
     const el = card.current;
-    if (!viewport || !el) return;
-    const update = () => {
-      const covered = window.innerHeight - viewport.height - viewport.offsetTop;
-      const keyboard = viewport.scale < 1.01 && covered > KEYBOARD_MIN_HEIGHT;
-      el.toggleAttribute('data-keyboard', keyboard);
-      el.style.setProperty('--keyboard', `${keyboard ? covered : 0}px`);
-    };
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
-    return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
-    };
+    const root = document.documentElement;
+    if (!viewport || !el || viewport.scale > 1.01) return;
+    if (isPhone() && (window.scrollY || viewport.offsetTop)) window.scrollTo(0, 0);
+    const covered = Math.max(window.innerHeight, root.clientHeight) - viewport.height;
+    const keyboard = isPhone() && !openNow.current && covered > KEYBOARD_MIN_HEIGHT;
+    const height = keyboard ? `${viewport.height}px` : '';
+    const top = keyboard && viewport.offsetTop ? `${viewport.offsetTop}px` : '';
+    const style = root.style;
+    if (style.getPropertyValue('--app-height') === height) {
+      // Only the position is new, so the app and the card move together.
+      style.setProperty('--app-top', top);
+      return;
+    }
+    glide(el, () => {
+      style.setProperty('--app-height', height);
+      style.setProperty('--app-top', top);
+      root.toggleAttribute('data-keyboard', keyboard);
+    });
+    if (keyboard) showCursor();
   }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', fitScreen);
+    viewport?.addEventListener('scroll', fitScreen);
+    return () => {
+      viewport?.removeEventListener('resize', fitScreen);
+      viewport?.removeEventListener('scroll', fitScreen);
+      const root = document.documentElement;
+      root.removeAttribute('data-keyboard');
+      root.style.removeProperty('--app-height');
+      root.style.removeProperty('--app-top');
+    };
+  }, [fitScreen]);
+
+  // Before the browser paints, so the card never shows at a wrong place.
+  useLayoutEffect(() => {
+    fitScreen();
+    if (!open || !isPhone()) return;
+    // Close the keyboard, and clear the selection: iOS draws its Cut/Copy menu above every card.
+    // The editor keeps its own selection and marks it.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && !card.current?.contains(active)) active.blur();
+    window.getSelection()?.removeAllRanges();
+  }, [open, fitScreen]);
 
   return { card, body, open, setOpen, close };
 }

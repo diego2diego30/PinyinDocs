@@ -52,7 +52,7 @@ Node 22 (see `.node-version`).
 - `npm install`, `npm run build`, `npm start`, then open http://localhost:8787.
 - At start, two warnings are normal: no `GEMINI_API_KEY`, and no `DATABASE_URL` (share links then live in memory).
 - Development: `npm run dev:server` and `npm run dev` in two terminals, then http://localhost:5173. Offline mode does not work there. Browser storage is separate for each address.
-- `npm run typecheck`, `npm test`. Web has 85 unit tests. Server has 170; 9 need Postgres and are skipped unless `TEST_DATABASE_URL` is set.
+- `npm run typecheck`, `npm test`. Web has 90 unit tests. Server has 170; 9 need Postgres and are skipped unless `TEST_DATABASE_URL` is set.
 - Browser tests: `npx playwright install chromium` once (it installs outside the project, so ask first), then `npx playwright test` in `web/`. They start the real server.
 
 ## Settings (environment variables)
@@ -74,6 +74,8 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - A function stored in React state must be set as `setState(() => fn)`. Otherwise React calls it.
 - `DocumentStore.update` must ignore fields that are undefined.
 - `crypto.randomUUID`, `navigator.clipboard` and service workers need HTTPS or `localhost`. A phone that opens a computer's Wi-Fi address uses plain HTTP, so the app must not depend on them. `newId()` in `web/src/storage/documents.ts` falls back to `getRandomValues`.
+- iOS moves the page when the keyboard opens and reports the new size late. On phones the app is fixed to the visible area and only `.page` scrolls. `web/src/components/useCard.ts` sets the size. Do not position the card from scroll events.
+- iOS draws its Cut/Copy menu above all web content. The card clears the browser selection when it opens, and `lookupMark.ts` marks the text instead.
 - A new visitor downloads about 4.3 MB (3.9 MB is the compressed dictionary).
 
 ## Known gaps
