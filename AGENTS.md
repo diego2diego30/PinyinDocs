@@ -101,3 +101,10 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - After the merge with the remote branch: typecheck passed. Web: 85 passed. Server: 161 passed, 9 Postgres tests skipped. Playwright: 24 passed.
 - Not tested: a real iPhone, Safari, touch selection handles on iOS, a public tunnel for the phone, a real Gemini key.
 - Pull request #1 was merged into `main` (merge commit 8700b86). CI passed on the PR head. `render.yaml` now deploys `main`. A Render Blueprint made from `phase-1-web-mvp` must be linked to `main` in Render.
+
+## Two versions (2026-12-26)
+- Full version: this repository, on Render. Pages version: built files only, in the public repository `pinyindocs-site`.
+- Change code only here. `./publish-pages.sh` builds the Pages version and pushes it. Run it only when the user asks.
+- `web/src/hasServer.ts` hides share links and AI example sentences in the Pages build (`VITE_NO_SERVER=1`).
+- `npm run test:pages -w web` tests the Pages build in Chromium.
+- Not tested: the real GitHub Pages site, Safari, a real iPhone.

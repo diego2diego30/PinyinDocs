@@ -1,5 +1,22 @@
 # PinyinDocs
 
+## Two versions, one source
+
+| Version | Where it lives | Features |
+|---|---|---|
+| Full | This private repository, deployed on Render | All, with share links and AI example sentences |
+| Pages | Public repository `pinyindocs-site`, only the built files | Editor, dictionary, saved scripts, offline mode |
+
+Change the code only here. Do not edit files in `pinyindocs-site`: `publish-pages.sh` replaces them.
+
+### Publish the Pages version
+
+1. One time: make an empty public repository `pinyindocs-site` on GitHub.
+2. Run `./publish-pages.sh`. It builds the Pages version and pushes it to `pinyindocs-site`.
+3. One time: in `pinyindocs-site`, open **Settings** > **Pages**. Set **Source** to **Deploy from a branch**, branch `main`, folder `/ (root)`.
+
+The address is https://diego2diego30.github.io/pinyindocs-site/. Run step 2 again after each change that you want to publish.
+
 ## Deploy on Render with Neon
 
 The settings are in `render.yaml`. The Node version is in `.node-version` (22).

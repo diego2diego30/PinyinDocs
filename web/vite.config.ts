@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 const api = { '/api': 'http://localhost:8787' };
 
 export default defineConfig({
+  // GitHub Pages serves the site from a folder, such as /pinyindocs-site/.
+  base: process.env.BASE_PATH || '/',
   server: { proxy: api },
   preview: { proxy: api },
   plugins: [

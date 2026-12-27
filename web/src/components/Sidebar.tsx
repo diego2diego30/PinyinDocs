@@ -1,6 +1,7 @@
 import type { Analysis, CharacterReadings, CharReading, WordInfo } from '../dictionary/analyze';
 import { formatDefinition, numberedToMarked, toneOf, TONE_NAMES, type Tone } from '../dictionary/pinyin';
 import { canHaveExamples } from '../examples/api';
+import { HAS_SERVER } from '../hasServer';
 import { ExampleSentences } from './ExampleSentences';
 
 interface Props {
@@ -78,7 +79,7 @@ function Word({ info, large, examples }: { info: WordInfo; large?: boolean; exam
       <Syllables readings={info.readings} />
       <ToneChanges readings={info.readings} />
       <Definitions info={info} />
-      {examples && meaning && canHaveExamples(info.text) && (
+      {HAS_SERVER && examples && meaning && canHaveExamples(info.text) && (
         <ExampleSentences key={`${info.text}|${meaning}`} word={info.text} meaning={meaning} />
       )}
     </section>

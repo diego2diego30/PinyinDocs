@@ -4,6 +4,7 @@ import { Editor } from './components/Editor';
 import { ShareDialog } from './components/ShareDialog';
 import { Sidebar } from './components/Sidebar';
 import { DocumentStore, type ShareInfo, type StoredDocument } from './storage/documents';
+import { HAS_SERVER } from './hasServer';
 import { useLookup } from './useLookup';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -118,7 +119,7 @@ export default function App() {
           ))}
         </select>
         <button onClick={() => void create()}>New script</button>
-        <button onClick={() => setSharing(true)}>{current.share ? 'Shared' : 'Share'}</button>
+        {HAS_SERVER && <button onClick={() => setSharing(true)}>{current.share ? 'Shared' : 'Share'}</button>}
         <span className={`save save-${saveState}`} role="status">
           {{ saved: 'Saved on this device', saving: 'Saving…', error: 'Could not save' }[saveState]}
         </span>
