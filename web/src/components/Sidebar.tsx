@@ -3,6 +3,7 @@ import { formatDefinition, numberedToMarked, toneOf, TONE_NAMES, type Tone } fro
 import { canHaveExamples } from '../examples/api';
 import { HAS_SERVER } from '../hasServer';
 import { ExampleSentences } from './ExampleSentences';
+import { useCard } from './useCard';
 
 interface Props {
   analysis: Analysis | null;
@@ -120,6 +121,7 @@ function AllReadings({ list, current }: { list: CharacterReadings[]; current: Ch
 }
 
 export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }: Props) {
+  const { card, body: cardBody, open, setOpen, close } = useCard(analysis);
   let body;
   if (dictionary === 'loading') {
     body = <p className="muted">Loading dictionary…</p>;
@@ -168,12 +170,34 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
   }
 
   return (
-    <aside className="sidebar" aria-label="Character information" aria-live="polite">
-      {body}
-      <footer>
-        Dictionary: <a href="https://cc-cedict.org">CC-CEDICT</a>, licensed under{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-      </footer>
-    </aside>
+    <>
+      <div className="card-scrim" data-open={open} aria-hidden="true" onClick={close} />
+      <aside
+        ref={card}
+        className="sidebar"
+        data-open={open}
+        data-empty={analysis ? undefined : true}
+        aria-label="Character information"
+        aria-live="polite"
+      >
+        {/* The grip and the card shape show only on a phone. See styles.css. */}
+        <button
+          type="button"
+          className="card-grip"
+          aria-label={open ? 'Close card' : 'Open card'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <span aria-hidden="true" />
+        </button>
+        <div ref={cardBody} className="card-body" onClick={() => setOpen(true)} onFocus={() => setOpen(true)}>
+          {body}
+          <footer>
+            Dictionary: <a href="https://cc-cedict.org">CC-CEDICT</a>, licensed under{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+          </footer>
+        </div>
+      </aside>
+    </>
   );
 }
