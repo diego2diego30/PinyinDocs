@@ -335,7 +335,7 @@ button:hover {
     padding: 10px 12px;
   }
   .save {
-    flex-basis: 100%;
+    flex: 1;
     text-align: left;
   }
 }
@@ -408,6 +408,10 @@ button.danger {
   border-color: var(--tone-1);
 }
 
+button.danger:hover {
+  background: color-mix(in srgb, var(--tone-1) 12%, var(--surface));
+}
+
 button:disabled {
   opacity: 0.55;
   cursor: default;
@@ -472,6 +476,7 @@ button:disabled {
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
   margin-top: 16px;
 }
 
@@ -668,4 +673,10 @@ button:disabled {
   .card-scrim {
     transition: none !important;
   }
+}
+
+.dialog-footer button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
 }

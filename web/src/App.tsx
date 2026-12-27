@@ -1,8 +1,10 @@
 import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DeleteDialog } from './components/DeleteDialog';
 import { Editor } from './components/Editor';
 import { ShareDialog } from './components/ShareDialog';
 import { Sidebar } from './components/Sidebar';
+import { deleteShare, ShareError } from './shares/api';
 import { DocumentStore, type ShareInfo, type StoredDocument } from './storage/documents';
 import { HAS_SERVER } from './hasServer';
 import { useLookup } from './useLookup';
@@ -19,6 +21,7 @@ export default function App() {
   const { setSelection, sidebarProps } = useLookup();
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [sharing, setSharing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [fatal, setFatal] = useState<string>();
 
   const pending = useRef<Pending | null>(null);
@@ -97,6 +100,29 @@ export default function App() {
     schedule(current.id, { title });
   };
 
+  const remove = async () => {
+    if (!store || !current) return;
+    if (current.share) {
+      // Only this device has the key that stops the link, so stop it before the key is gone.
+      try {
+        await deleteShare(current.share.token, current.share.manageKey);
+      } catch (e) {
+        const gone = e instanceof ShareError && (e.kind === 'not-found' || e.kind === 'forbidden');
+        if (!gone) throw e;
+      }
+    }
+    // A save that still waits must not run for a script that is gone.
+    window.clearTimeout(timer.current);
+    pending.current = null;
+    await store.delete(current.id);
+    let list = await store.list();
+    if (!list.length) list = [await store.create()];
+    setSaveState('saved');
+    setSelection(null);
+    setDocs(list.map(({ id, title }) => ({ id, title })));
+    setCurrent(list[0]);
+  };
+
   const onShareChange = (share: ShareInfo | null) =>
     setCurrent((doc) => {
       if (!doc) return doc;
@@ -120,6 +146,9 @@ export default function App() {
         </select>
         <button onClick={() => void create()}>New script</button>
         {HAS_SERVER && <button onClick={() => setSharing(true)}>{current.share ? 'Shared' : 'Share'}</button>}
+        <button className="danger" onClick={() => setDeleting(true)}>
+          Delete
+        </button>
         <span className={`save save-${saveState}`} role="status">
           {{ saved: 'Saved on this device', saving: 'Saving…', error: 'Could not save' }[saveState]}
         </span>
@@ -142,6 +171,14 @@ export default function App() {
         </section>
         <Sidebar {...sidebarProps} />
       </main>
+      {deleting && (
+        <DeleteDialog
+          title={current.title}
+          shared={!!current.share}
+          onDelete={remove}
+          onClose={() => setDeleting(false)}
+        />
+      )}
       {sharing && store && (
         <ShareDialog
           docId={current.id}
