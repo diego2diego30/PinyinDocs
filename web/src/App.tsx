@@ -9,10 +9,11 @@ import { Sidebar } from './components/Sidebar';
 import { deleteShare, ShareError } from './shares/api';
 import { DocumentStore, type ShareInfo, type StoredDocument } from './storage/documents';
 import { HAS_SERVER } from './hasServer';
+import { htmlLang, LANGUAGES, type Language } from './language';
 import { useLookup } from './useLookup';
 
 type SaveState = 'saved' | 'saving' | 'error';
-type Pending = { id: string; title?: string; content?: JSONContent };
+type Pending = { id: string; title?: string; content?: JSONContent; language?: Language };
 
 const SAVE_DELAY_MS = 500;
 
@@ -20,7 +21,8 @@ export default function App() {
   const [store, setStore] = useState<DocumentStore | null>(null);
   const [docs, setDocs] = useState<Array<Pick<StoredDocument, 'id' | 'title'>>>([]);
   const [current, setCurrent] = useState<StoredDocument | null>(null);
-  const { setSelection, sidebarProps } = useLookup();
+  const language = current?.language ?? 'zh';
+  const { setSelection, sidebarProps } = useLookup(language);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -52,7 +54,7 @@ export default function App() {
     if (!job || !store) return;
     pending.current = null;
     try {
-      await store.update(job.id, { title: job.title, content: job.content });
+      await store.update(job.id, { title: job.title, content: job.content, language: job.language });
       setSaveState(pending.current ? 'saving' : 'saved');
     } catch {
       setSaveState('error');
@@ -90,17 +92,23 @@ export default function App() {
   const create = useCallback(async () => {
     if (!store) return;
     await flush();
-    const doc = await store.create();
+    const doc = await store.create(undefined, undefined, language);
     setDocs((d) => [{ id: doc.id, title: doc.title }, ...d]);
     setSelection(null);
     setCurrent(doc);
-  }, [store, flush]);
+  }, [store, flush, language]);
 
   const rename = (title: string) => {
     if (!current) return;
     setCurrent({ ...current, title });
     setDocs((d) => d.map((x) => (x.id === current.id ? { ...x, title } : x)));
     schedule(current.id, { title });
+  };
+
+  const changeLanguage = (next: Language) => {
+    if (!current) return;
+    setCurrent({ ...current, language: next });
+    schedule(current.id, { language: next });
   };
 
   const remove = async () => {
@@ -119,7 +127,7 @@ export default function App() {
     pending.current = null;
     await store.delete(current.id);
     let list = await store.list();
-    if (!list.length) list = [await store.create()];
+    if (!list.length) list = [await store.create(undefined, undefined, language)];
     setSaveState('saved');
     setSelection(null);
     setDocs(list.map(({ id, title }) => ({ id, title })));
@@ -140,13 +148,23 @@ export default function App() {
     <div className="app">
       <header className="topbar editor-bar">
         <h1>PinyinDocs</h1>
-        <select aria-label="Choose script" value={current.id} onChange={(e) => void open(e.target.value)}>
+        <select className="script-select" aria-label="Choose script" value={current.id} onChange={(e) => void open(e.target.value)}>
           {docs.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || 'Untitled script'}
             </option>
           ))}
         </select>
+        {/* A phone shows the short name over the menu. The open menu has the full names. */}
+        <span className="language" data-short={LANGUAGES.find((l) => l.id === language)!.short}>
+          <select aria-label="Language" value={language} onChange={(e) => changeLanguage(e.target.value as Language)}>
+            {LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id} lang={l.htmlLang}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </span>
         <Menu>
           <button onClick={() => void create()}>New script</button>
           <button
@@ -167,7 +185,7 @@ export default function App() {
         </span>
       </header>
       <main className="workspace">
-        <section className="page">
+        <section className="page" lang={htmlLang(language)}>
           <input
             ref={titleField}
             className="title"

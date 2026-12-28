@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useState } from 'react';
+import { guessLanguage, htmlLang, LANGUAGES, type Language } from '../language';
 import { getShare, ShareError } from '../shares/api';
 import { DocumentStore } from '../storage/documents';
 import { useLookup } from '../useLookup';
@@ -16,7 +17,9 @@ export function SharedView({ token }: { token: string }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [copyError, setCopyError] = useState<string>();
   const [copying, setCopying] = useState(false);
-  const { setSelection, sidebarProps } = useLookup();
+  const [chosen, setChosen] = useState<Language>();
+  const language = chosen ?? (state.status === 'ready' ? guessLanguage(state.content) : 'zh');
+  const { setSelection, sidebarProps } = useLookup(language);
 
   const load = useCallback(() => {
     setState({ status: 'loading' });
@@ -52,7 +55,7 @@ export function SharedView({ token }: { token: string }) {
     setCopyError(undefined);
     try {
       const store = await DocumentStore.open();
-      await store.create(state.title || 'Shared script', state.content);
+      await store.create(state.title || 'Shared script', state.content, language);
       store.close();
       window.location.assign('/');
     } catch {
@@ -70,6 +73,13 @@ export function SharedView({ token }: { token: string }) {
         {state.status === 'ready' && (
           <>
             <span className="muted">Shared script, read only</span>
+            <select aria-label="Language" value={language} onChange={(e) => setChosen(e.target.value as Language)}>
+              {LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id} lang={l.htmlLang}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
             <button className="primary" disabled={copying} onClick={() => void copyToMine()}>
               {copying ? 'Copying…' : 'Copy to my scripts'}
             </button>
@@ -97,7 +107,7 @@ export function SharedView({ token }: { token: string }) {
 
       {state.status === 'ready' && (
         <main className="workspace">
-          <section className="page">
+          <section className="page" lang={htmlLang(language)}>
             <h2 className="title shared-title">{state.title || 'Untitled script'}</h2>
             <Editor editable={false} initial={state.content} onChange={() => undefined} onSelection={setSelection} />
           </section>

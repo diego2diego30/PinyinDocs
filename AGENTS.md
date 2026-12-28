@@ -32,6 +32,13 @@ A web editor for scripts for a Chinese class. When the user highlights Chinese t
 
 Scripts are saved in the browser (IndexedDB). The app works offline (service worker). A script can be shared as a read-only link, `/s/<22 characters>`. The owner keeps a secret management key on their device. The server stores only its SHA-256 hash.
 
+## Languages
+- Each script has a language: Chinese (`zh`, also when none is stored), Italian (`it`) or French (`fr`). `web/src/language.ts` has the list.
+- Italian and French share one lookup, `web/src/dictionary/words.ts`. Their data comes from the `@langle/it`, `@langle/it-en`, `@langle/fr` and `@langle/fr-en` packages (CC BY-SA 4.0, some meanings written by AI). The versions are exact.
+- `web/scripts/build-words.mjs` writes `italian.txt` and `french.txt` in `web/public/dict/`. The phone downloads a dictionary only when a script of that language is open.
+- The data has IPA for base words, not for most other forms. Example sentences are only for Chinese.
+- A shared script does not store its language. `guessLanguage` guesses it, and the reader can change it.
+
 ## Layout
 npm workspaces:
 - `web/`: React 19, TypeScript, Vite 8, TipTap 3, pinyin-pro, idb, vite-plugin-pwa.

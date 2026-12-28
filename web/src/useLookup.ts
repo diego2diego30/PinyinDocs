@@ -1,29 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditorSelection } from './components/Editor';
-import type { Analysis } from './dictionary/analyze';
-import { loadAnalyzer, type Analyzer } from './dictionary/load';
+import { loadAnalyzer, type Analyzer, type Lookup } from './dictionary/load';
+import type { Language } from './language';
 
-const NOTHING = { analysis: null as Analysis | null, hasSelection: false };
+const NOTHING = { analysis: null as Lookup | null, hasSelection: false };
 
 /** Loads the dictionary and turns the highlighted text into the information the sidebar shows. */
-export function useLookup() {
+export function useLookup(language: Language) {
   const [selection, setSelection] = useState<EditorSelection | null>(null);
-  const [analyzer, setAnalyzer] = useState<Analyzer | null>(null);
-  const [error, setError] = useState<string>();
+  const [loaded, setLoaded] = useState<{ language: Language; run?: Analyzer; error?: string }>({ language });
+  // A dictionary of another language must not answer.
+  const analyzer = loaded.language === language ? (loaded.run ?? null) : null;
+  const error = loaded.language === language ? loaded.error : undefined;
   // The last answer stays on the screen until the next one is ready, so the sidebar does not flicker.
   const [shown, setShown] = useState(NOTHING);
   const wanted = useRef<EditorSelection | null>(null);
   const busy = useRef(false);
 
+  const fail = (e: unknown) => setLoaded({ language, error: e instanceof Error ? e.message : String(e) });
+
   useEffect(() => {
     let cancelled = false;
-    const fail = (e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e));
-    // The analyzer is a function, so it must be wrapped or React would call it as a state updater.
-    loadAnalyzer().then((fn) => !cancelled && setAnalyzer(() => fn), fail);
+    setShown(NOTHING);
+    loadAnalyzer(language).then(
+      (run) => !cancelled && setLoaded({ language, run }),
+      (e) => !cancelled && fail(e),
+    );
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     wanted.current = selection;
@@ -40,7 +46,7 @@ export function useLookup() {
         break;
       }
     })()
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+      .catch(fail)
       .finally(() => (busy.current = false));
   }, [analyzer, selection]);
 
@@ -50,6 +56,7 @@ export function useLookup() {
       ...shown,
       dictionary: error ? ('error' as const) : analyzer ? ('ready' as const) : ('loading' as const),
       dictionaryError: error,
+      language,
     },
   };
 }

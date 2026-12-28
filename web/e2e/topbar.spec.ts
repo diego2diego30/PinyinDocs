@@ -5,8 +5,8 @@ const heights = (all: Element[]) => all.map((el) => el.getBoundingClientRect().h
 test('on a wide screen all controls stand in the bar and are 44 px high', async ({ page }) => {
   await page.goto('/');
   const controls = page.locator('.topbar select, .topbar .menu-items button');
-  await expect(controls).toHaveCount(5);
-  expect(await controls.evaluateAll(heights)).toEqual([44, 44, 44, 44, 44]);
+  await expect(controls).toHaveCount(6);
+  expect(await controls.evaluateAll(heights)).toEqual([44, 44, 44, 44, 44, 44]);
   for (const name of ['New script', 'Rename', 'Share', 'Delete']) await expect(page.getByRole('button', { name })).toBeVisible();
   await expect(page.getByRole('button', { name: 'More' })).toBeHidden();
 });
@@ -21,7 +21,7 @@ for (const width of [440, 375, 320]) {
     await expect(remove).toBeHidden();
     const bar = (await page.locator('.topbar').boundingBox())!;
     expect(bar.height).toBeLessThan(70);
-    expect(await page.locator('.topbar select, .menu-button').evaluateAll(heights)).toEqual([44, 44]);
+    expect(await page.locator('.topbar select, .menu-button').evaluateAll(heights)).toEqual([44, 44, 44]);
     const right = (await more.boundingBox())!;
     expect(right.x + right.width).toBeLessThanOrEqual(width - 8);
 

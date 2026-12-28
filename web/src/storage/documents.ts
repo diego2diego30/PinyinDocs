@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { JSONContent } from '@tiptap/react';
+import type { Language } from '../language';
 
 /** Kept only on the device that made the link. The management key lets its owner update or stop the link. */
 export interface ShareInfo {
@@ -18,6 +19,8 @@ export interface StoredDocument {
   /** Time of the last change to the title or content. Sharing a document does not change it. */
   updatedAt: number;
   share?: ShareInfo;
+  /** Scripts from before there were languages have none. They are Chinese. */
+  language?: Language;
 }
 
 interface PinyinDocsDB extends DBSchema {
@@ -73,9 +76,13 @@ export class DocumentStore {
     return this.db.get('documents', id);
   }
 
-  async create(title = 'Untitled script', content: JSONContent = EMPTY_CONTENT): Promise<StoredDocument> {
+  async create(
+    title = 'Untitled script',
+    content: JSONContent = EMPTY_CONTENT,
+    language: Language = 'zh',
+  ): Promise<StoredDocument> {
     const now = this.stamp();
-    const doc: StoredDocument = { id: newId(), title, content, createdAt: now, updatedAt: now };
+    const doc: StoredDocument = { id: newId(), title, content, language, createdAt: now, updatedAt: now };
     await this.db.put('documents', doc);
     return doc;
   }
@@ -83,7 +90,7 @@ export class DocumentStore {
   /** Fields that are `undefined` are left as they are. Pass `share: null` to remove the link. */
   async update(
     id: string,
-    changes: { title?: string; content?: JSONContent; share?: ShareInfo | null },
+    changes: { title?: string; content?: JSONContent; share?: ShareInfo | null; language?: Language },
   ): Promise<StoredDocument> {
     const tx = this.db.transaction('documents', 'readwrite');
     const existing = await tx.store.get(id);
@@ -94,6 +101,7 @@ export class DocumentStore {
     if (changes.title !== undefined || changes.content !== undefined) {
       updated.updatedAt = Math.max(this.stamp(), existing.updatedAt + 1);
     }
+    if (changes.language !== undefined) updated.language = changes.language;
     if (changes.share === null) delete updated.share;
     else if (changes.share) updated.share = changes.share;
     await tx.store.put(updated);

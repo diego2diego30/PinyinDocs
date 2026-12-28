@@ -7,13 +7,19 @@ import { VitePWA } from 'vite-plugin-pwa';
 const api = { '/api': 'http://localhost:8787' };
 
 // A new dictionary gets a new address, so the copy on a device is replaced only when the file changes.
-const dictionary = new URL('public/dict/cedict.txt', import.meta.url);
-const dictionaryVersion = existsSync(dictionary)
-  ? createHash('sha256').update(readFileSync(dictionary)).digest('hex').slice(0, 12)
-  : 'none';
+function versionOf(file: string): string {
+  const path = new URL(`public/dict/${file}`, import.meta.url);
+  return existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 12) : 'none';
+}
 
 export default defineConfig({
-  define: { __DICTIONARY_VERSION__: JSON.stringify(dictionaryVersion) },
+  define: {
+    __DICTIONARY_VERSIONS__: JSON.stringify({
+      zh: versionOf('cedict.txt'),
+      it: versionOf('italian.txt'),
+      fr: versionOf('french.txt'),
+    }),
+  },
   // GitHub Pages serves the site from a folder, such as /pinyindocs-site/.
   base: process.env.BASE_PATH || '/',
   server: { proxy: api },
@@ -22,11 +28,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'dict/LICENSE.txt'],
+      includeAssets: ['icon.svg', 'dict/LICENSE.txt', 'dict/LICENSE-italian.txt', 'dict/LICENSE-french.txt'],
       manifest: {
         name: 'PinyinDocs',
         short_name: 'PinyinDocs',
-        description: 'Write Chinese and see pinyin, tones and meanings for any highlighted text.',
+        description: 'Write Chinese, Italian or French and see the pronunciation and meanings for any highlighted text.',
         theme_color: '#b3261e',
         background_color: '#ffffff',
         display: 'standalone',

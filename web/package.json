@@ -4,15 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build:dict": "node scripts/build-dictionary.mjs",
-    "predev": "node scripts/build-dictionary.mjs --if-missing",
+    "build:dict": "node scripts/build-dictionary.mjs && node scripts/build-words.mjs",
+    "predev": "node scripts/build-dictionary.mjs --if-missing && node scripts/build-words.mjs --if-missing",
     "dev": "vite",
-    "prebuild": "node scripts/build-dictionary.mjs --if-missing",
+    "prebuild": "node scripts/build-dictionary.mjs --if-missing && node scripts/build-words.mjs --if-missing",
     "build": "tsc --noEmit && vite build",
     "build:pages": "BASE_PATH=/pinyindocs-site/ VITE_NO_SERVER=1 npm run build -- --outDir dist-pages --emptyOutDir",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "pretest": "node scripts/build-dictionary.mjs --if-missing",
+    "pretest": "node scripts/build-dictionary.mjs --if-missing && node scripts/build-words.mjs --if-missing",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:pages": "playwright test -c playwright.pages.config.ts"
@@ -27,6 +27,10 @@
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@langle/fr": "2026.1225.1",
+    "@langle/fr-en": "2026.1225.0",
+    "@langle/it": "2026.1225.0",
+    "@langle/it-en": "2026.1225.0",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.5",
     "@types/react": "^19.3.0",

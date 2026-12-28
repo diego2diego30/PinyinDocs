@@ -79,7 +79,6 @@ export function Editor({ initial, editable = true, onChange, onSelection }: Prop
     editorProps: {
       attributes: {
         class: editable ? 'editor-surface' : 'editor-surface readonly',
-        lang: 'zh-Hans',
         spellcheck: 'false',
         'aria-label': editable ? 'Script editor' : 'Shared script, read only',
       },

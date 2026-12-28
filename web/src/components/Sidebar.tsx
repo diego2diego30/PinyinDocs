@@ -1,5 +1,8 @@
 import { memo, useState } from 'react';
-import type { Analysis, CharacterReadings, CharReading, WordInfo } from '../dictionary/analyze';
+import type { CharacterReadings, CharReading, WordInfo } from '../dictionary/analyze';
+import type { Lookup } from '../dictionary/load';
+import { languageInfo, type Language } from '../language';
+import { WordsResult } from './Words';
 import { formatDefinition, numberedToMarked, toneOf, TONE_NAMES, type Tone } from '../dictionary/pinyin';
 import { canHaveExamples } from '../examples/api';
 import { HAS_SERVER } from '../hasServer';
@@ -7,7 +10,8 @@ import { ExampleSentences } from './ExampleSentences';
 import { useCard } from './useCard';
 
 interface Props {
-  analysis: Analysis | null;
+  language: Language;
+  analysis: Lookup | null;
   hasSelection: boolean;
   dictionary: 'loading' | 'ready' | 'error';
   dictionaryError?: string;
@@ -164,8 +168,28 @@ function Phrase({ text, words }: { text: string; words: WordInfo[] }) {
 }
 
 /** One line for the closed card while the keyboard takes most of the screen. */
-const Summary = memo(function Summary({ analysis }: { analysis: Analysis | null }) {
-  if (!analysis) return <span className="muted">Highlight Chinese text to see its pinyin.</span>;
+const Summary = memo(function Summary({ analysis, language }: { analysis: Lookup | null; language: Language }) {
+  if (!analysis) {
+    return (
+      <span className="muted">
+        {language === 'zh'
+          ? 'Highlight Chinese text to see its pinyin.'
+          : `Highlight ${languageInfo(language).name} text to see its meaning.`}
+      </span>
+    );
+  }
+  if (analysis.kind === 'words') {
+    const [first] = analysis.words;
+    const entry = analysis.words.length === 1 ? first.entries[0] : analysis.expression;
+    return (
+      <>
+        <span className="summary-text" lang={analysis.language}>
+          {analysis.text}
+        </span>
+        <span className="summary-pinyin">{entry?.senses[0]?.meaning}</span>
+      </>
+    );
+  }
   const readings = analysis.kind === 'phrase' ? analysis.words.flatMap((w) => w.readings) : analysis.focus.readings;
   return (
     <>
@@ -185,7 +209,7 @@ const Summary = memo(function Summary({ analysis }: { analysis: Analysis | null 
 });
 
 /** Draws again only when the lookup changes, and not when the card opens or closes. */
-const Result = memo(function Result({ analysis, hasSelection, dictionary, dictionaryError }: Props) {
+const Result = memo(function Result({ analysis, hasSelection, dictionary, dictionaryError, language }: Props) {
   let body;
   if (dictionary === 'loading') {
     body = <p className="muted">Loading dictionary…</p>;
@@ -194,11 +218,17 @@ const Result = memo(function Result({ analysis, hasSelection, dictionary, dictio
   } else if (!analysis) {
     body = (
       <p className="muted">
-        {hasSelection
-          ? 'The highlighted text has no Chinese characters.'
-          : 'Highlight Chinese text in the editor to see its pinyin, tones and meaning.'}
+        {language !== 'zh'
+          ? hasSelection
+            ? 'The highlighted text has no words.'
+            : `Highlight ${languageInfo(language).name} text in the editor to see its pronunciation and meaning.`
+          : hasSelection
+            ? 'The highlighted text has no Chinese characters.'
+            : 'Highlight Chinese text in the editor to see its pinyin, tones and meaning.'}
       </p>
     );
+  } else if (analysis.kind === 'words') {
+    body = <WordsResult key={analysis.text} analysis={analysis} />;
   } else if (analysis.kind === 'character') {
     body = (
       <>
@@ -251,12 +281,22 @@ export function Sidebar(props: Props) {
           <span aria-hidden="true" />
         </button>
         <div className="card-summary" aria-hidden="true" onClick={() => setOpen(true)}>
-          <Summary analysis={analysis} />
+          <Summary analysis={analysis} language={props.language} />
         </div>
         <div ref={cardBody} className="card-body" onClick={() => setOpen(true)} onFocus={() => setOpen(true)}>
           <Result {...props} />
           <footer>
-            Dictionary: <a href="https://cc-cedict.org">CC-CEDICT</a>, licensed under{' '}
+            {props.language !== 'zh' ? (
+              <>
+                Dictionary: <a href="https://en.wiktionary.org">Wiktionary</a> and{' '}
+                <a href={`${import.meta.env.BASE_URL}dict/LICENSE-${languageInfo(props.language).name.toLowerCase()}.txt`}>other sources</a>. An AI wrote some
+                meanings. Licensed under{' '}
+              </>
+            ) : (
+              <>
+                Dictionary: <a href="https://cc-cedict.org">CC-CEDICT</a>, licensed under{' '}
+              </>
+            )}
             <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
           </footer>
         </div>
