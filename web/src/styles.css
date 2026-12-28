@@ -271,6 +271,18 @@ button:hover {
   font-size: 15px;
 }
 
+.more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.more button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+}
+
 .word + .word {
   margin-top: 20px;
   padding-top: 16px;

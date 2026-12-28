@@ -49,13 +49,18 @@ test('explains a tone change', async ({ page }) => {
 });
 
 test('shows a reading once, and puts another form of the character under "Also"', async ({ page }) => {
-  await write(page, '你有一个');
+  await write(page, '你有一个中文');
   await highlight(page, 0, 1);
   const word = page.locator('.word').first();
   await expect(word.locator('.syllables')).toHaveText('nǐ');
   await expect(word.locator('.entry')).toHaveCount(2);
   await expect(word.locator('.entry .pinyin')).toHaveCount(0);
   await expect(word.locator('.also')).toHaveText('Also 妳');
+
+  // A capital letter alone is not a different reading.
+  await highlight(page, 4, 2);
+  await expect(word.locator('.syllables')).toHaveText('zhōngwén');
+  await expect(word.locator('.entry .pinyin')).toHaveCount(0);
 
   // The dictionary reading stays when it is not the spoken one.
   await highlight(page, 2, 1);
