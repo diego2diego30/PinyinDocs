@@ -1,6 +1,6 @@
-import { pinyin } from 'pinyin-pro';
 import { useEffect, useRef, useState } from 'react';
 import { ExamplesError, requestExamples, type Example } from '../examples/api';
+import { pinyinOf } from '../dictionary/load';
 import { exampleCache } from '../examples/cache';
 
 type State =
@@ -17,7 +17,22 @@ interface Props {
 
 export function ExampleSentences({ word, meaning }: Props) {
   const [state, setState] = useState<State>({ status: 'checking' });
+  const [pinyin, setPinyin] = useState<string[]>([]);
   const abort = useRef<AbortController>(undefined);
+  const examples = state.status === 'ready' ? state.examples : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (examples) {
+      pinyinOf(examples.map((example) => example.hanzi)).then(
+        (all) => !cancelled && setPinyin(all),
+        () => undefined,
+      );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [examples]);
 
   // Sentences saved on this device show at once, without a button press or a network call.
   useEffect(() => {
@@ -75,12 +90,12 @@ export function ExampleSentences({ word, meaning }: Props) {
       {state.status === 'ready' && (
         <>
           <ul className="sentences">
-            {state.examples.map((example) => (
+            {state.examples.map((example, i) => (
               <li key={example.hanzi}>
                 <span className="hanzi" lang="zh-Hans">
                   {example.hanzi}
                 </span>
-                <span className="sentence-pinyin">{pinyin(example.hanzi, { nonZh: 'removed' })}</span>
+                <span className="sentence-pinyin">{pinyin[i]}</span>
                 <span className="english">{example.english}</span>
               </li>
             ))}

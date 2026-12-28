@@ -4,6 +4,7 @@ import { DeleteDialog } from './components/DeleteDialog';
 import { Editor } from './components/Editor';
 import { Menu } from './components/Menu';
 import { ShareDialog } from './components/ShareDialog';
+import { Shell } from './components/Shell';
 import { Sidebar } from './components/Sidebar';
 import { deleteShare, ShareError } from './shares/api';
 import { DocumentStore, type ShareInfo, type StoredDocument } from './storage/documents';
@@ -133,7 +134,7 @@ export default function App() {
     });
 
   if (fatal) return <p className="error page-error">{fatal}</p>;
-  if (!current) return <p className="muted page-error">Loading…</p>;
+  if (!current) return <Shell />;
 
   return (
     <div className="app">

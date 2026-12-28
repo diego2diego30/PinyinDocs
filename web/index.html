@@ -9,7 +9,15 @@
     <title>PinyinDocs</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shows before the program starts. Keep it the same as src/components/Shell.tsx. -->
+    <div id="root">
+      <div class="app">
+        <header class="topbar editor-bar">
+          <h1>PinyinDocs</h1>
+          <span class="save">Loading…</span>
+        </header>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

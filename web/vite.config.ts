@@ -1,10 +1,19 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const api = { '/api': 'http://localhost:8787' };
 
+// A new dictionary gets a new address, so the copy on a device is replaced only when the file changes.
+const dictionary = new URL('public/dict/cedict.txt', import.meta.url);
+const dictionaryVersion = existsSync(dictionary)
+  ? createHash('sha256').update(readFileSync(dictionary)).digest('hex').slice(0, 12)
+  : 'none';
+
 export default defineConfig({
+  define: { __DICTIONARY_VERSION__: JSON.stringify(dictionaryVersion) },
   // GitHub Pages serves the site from a folder, such as /pinyindocs-site/.
   base: process.env.BASE_PATH || '/',
   server: { proxy: api },
@@ -24,9 +33,8 @@ export default defineConfig({
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
-        // The dictionary is precached so lookups work offline after the first visit.
-        globPatterns: ['**/*.{js,css,html,svg,txt}'],
-        maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+        // The app keeps the dictionary itself (src/dictionary/download.ts). Here it would download a second time.
+        globPatterns: ['**/*.{js,css,html,svg}'],
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),
