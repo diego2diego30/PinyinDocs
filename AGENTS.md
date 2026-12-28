@@ -77,6 +77,7 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - iOS moves the page when the keyboard opens and reports the new size late. On phones the app is fixed to the visible area and only `.page` scrolls. `web/src/components/useCard.ts` sets the size. Do not position the card from scroll events.
 - While the keyboard opens, `visualViewport.offsetTop` can be about 370 px for a moment although the screen did not move. Do not use it before the events have stopped.
 - iOS draws its Cut/Copy menu above all web content. The card clears the browser selection when it opens, and `lookupMark.ts` marks the text instead.
+- When iOS gives the focus on a tap, it can move the page. `Editor.tsx` handles taps on all of `.page`. On white space it stops the tap action of iOS and focuses with `preventScroll`.
 - The app saves the dictionary itself (`download.ts`). Do not add it to the service worker's file list: it then downloads two times.
 - The top bar in `web/index.html` shows before the program starts. Keep it the same as `Shell.tsx`.
 - A new visitor downloads about 4.3 MB (3.9 MB is the compressed dictionary).
