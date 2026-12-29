@@ -80,6 +80,8 @@ button:hover {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* The same height with and without the 44 px buttons. */
+  min-height: 65px;
   padding: 10px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -89,6 +91,42 @@ button:hover {
   margin: 0 auto 0 0;
   font-size: 18px;
   color: var(--accent);
+}
+
+/* On a wide screen the menu is not a box: its buttons stand in the top bar. */
+.menu,
+.menu-items {
+  display: contents;
+}
+
+.menu-button {
+  display: none;
+}
+
+/* Apple HIG: controls are 44 pt high, with 12 pt between them. */
+.topbar button,
+.topbar select {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+}
+
+/* Safari ignores the height and padding of its own menu style, so draw the arrows here. */
+.topbar select {
+  max-width: 240px;
+  padding-right: 36px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='%238a847d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  text-overflow: ellipsis;
+  /* A long title gives its space to the buttons. */
+  min-width: 80px;
+}
+
+.topbar button {
+  flex: none;
 }
 
 .save {
@@ -146,6 +184,12 @@ button:hover {
 .editor-surface ::selection {
   background: var(--highlight);
   color: inherit;
+}
+
+/* The text of the last lookup, when the browser does not show it as selected. */
+.lookup-mark {
+  border-radius: 3px;
+  background: var(--highlight);
 }
 
 .sidebar {
@@ -217,10 +261,26 @@ button:hover {
   margin: 10px 0;
 }
 
+.also {
+  font-size: 14px;
+}
+
 .entry ol {
   margin: 4px 0 0;
   padding-left: 1.4em;
   font-size: 15px;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.more button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
 }
 
 .word + .word {
@@ -291,34 +351,161 @@ button:hover {
   color: inherit;
 }
 
+/* The card grip and the dark layer behind the card are only for the phone layout. */
+.card-grip,
+.card-summary,
+.card-scrim {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
     padding: 12px;
+    /* The script ends above the closed card. */
+    padding-bottom: calc(var(--peek) + 14px);
+    --peek: 190px;
+  }
+  .workspace:has(.sidebar[data-empty]) {
+    --peek: 104px;
+  }
+  :root[data-keyboard] .workspace {
+    --peek: 72px;
+  }
+
+  /*
+   * The app fills the visible screen and only the script scrolls. Then iOS has no reason to move the page
+   * when the keyboard opens, and the card stays in its place. useCard.ts sets the two values.
+   */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .app {
+    position: fixed;
+    top: var(--app-top, 0px);
+    right: 0;
+    left: 0;
+    height: var(--app-height, 100vh);
+    height: var(--app-height, 100dvh);
+    min-height: 0;
+  }
+  .topbar {
+    flex: none;
+    touch-action: manipulation;
   }
   .page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  /* On a phone the lookup panel stays at the bottom of the screen, so a highlight shows its result without scrolling. */
-  .sidebar {
-    position: sticky;
-    top: auto;
-    bottom: 0;
-    max-height: 42vh;
-    max-height: 42dvh;
-    z-index: 5;
-    box-shadow: 0 -6px 20px rgb(0 0 0 / 0.18);
+  /* One pixel to scroll, always. Without it, iOS passes the swipe on and moves the whole page. */
+  .page::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: calc(100% + 1px);
+    pointer-events: none;
   }
-  .page {
-    min-height: 40vh;
+  .title {
+    flex: none;
+  }
+  .page > div {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .editor-surface {
+    flex: 1 0 auto;
+    min-height: 0;
   }
   .topbar {
     flex-wrap: wrap;
     padding: 10px 12px;
   }
-  .save {
-    flex-basis: 100%;
+  /* One row: the name and the save state, then the script menu, then "⋯". */
+  .editor-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    gap: 0 8px;
+  }
+  .editor-bar h1 {
+    align-self: end;
+    line-height: 1.3;
+  }
+  .editor-bar .save {
+    grid-area: 2 / 1;
+    min-width: 118px;
+    font-size: 12px;
     text-align: left;
+  }
+  .editor-bar select {
+    grid-area: 1 / 2 / span 2;
+    justify-self: end;
+    max-width: 100%;
+    padding-left: 12px;
+  }
+  .menu {
+    display: block;
+    position: relative;
+    grid-area: 1 / 3 / span 2;
+    align-self: center;
+  }
+  .topbar .menu-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  .menu-items {
+    display: block;
+    position: absolute;
+    top: 50px;
+    right: 0;
+    z-index: 30;
+    width: 210px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: 0 10px 34px rgb(0 0 0 / 0.35);
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(0.9);
+    transform-origin: calc(100% - 22px) 0;
+    transition:
+      transform 160ms cubic-bezier(0.2, 1.18, 0.35, 1),
+      opacity 120ms ease-out,
+      visibility 120ms;
+  }
+  .menu-items[data-open='true'] {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  .topbar .menu-items button {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+  }
+  .topbar .menu-items button + button {
+    border-top: 1px solid var(--border);
+  }
+  .menu-items button:active {
+    background: color-mix(in srgb, var(--text) 10%, var(--surface));
   }
 }
 
@@ -390,6 +577,10 @@ button.danger {
   border-color: var(--tone-1);
 }
 
+button.danger:hover {
+  background: color-mix(in srgb, var(--tone-1) 12%, var(--surface));
+}
+
 button:disabled {
   opacity: 0.55;
   cursor: default;
@@ -454,6 +645,7 @@ button:disabled {
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
   margin-top: 16px;
 }
 
@@ -468,4 +660,235 @@ button:disabled {
 
 .page-notice {
   margin: 12px 20px 0;
+}
+
+/* On a phone the lookup panel is a paper card. It waits at the bottom of the screen, then slides up. */
+@media (max-width: 900px) {
+  .sidebar {
+    --card: #fffdf8;
+    --card-shade: #f3eee4;
+    --card-under: #e4ddd0;
+    --card-shine: #fff;
+    --groove: rgb(60 45 25 / 0.32);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    position: absolute;
+    top: auto;
+    right: 8px;
+    bottom: 0;
+    left: 8px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    height: 86vh;
+    height: 86dvh;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+    background:
+      var(--grain),
+      linear-gradient(var(--card), var(--card-shade) 70%);
+    box-shadow:
+      inset 0 1px 0 var(--card-shine),
+      inset 0 -1px 0 var(--card-under),
+      0 -1px 2px rgb(0 0 0 / 0.2),
+      0 -8px 18px rgb(0 0 0 / 0.2);
+    transform: translateY(calc(100% - var(--peek)));
+    transition:
+      transform 300ms cubic-bezier(0.2, 1.18, 0.35, 1),
+      box-shadow 200ms ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sidebar[data-open='true'] {
+    transform: translateY(0);
+  }
+
+  /* A finger holds the card: it follows without delay and lifts off the page. */
+  .sidebar[data-dragging] {
+    transition: box-shadow 200ms ease-out;
+  }
+
+  .sidebar[data-dragging],
+  .sidebar[data-open='true'] {
+    box-shadow:
+      inset 0 1px 0 var(--card-shine),
+      inset 0 -1px 0 var(--card-under),
+      0 -2px 4px rgb(0 0 0 / 0.22),
+      0 -18px 44px rgb(0 0 0 / 0.38);
+  }
+
+  /* The edge of a second card under this one. */
+  .sidebar::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: 14px;
+    left: 14px;
+    height: 6px;
+    border-radius: 14px 14px 0 0;
+    background: var(--card-under);
+    box-shadow:
+      inset 0 1px 0 var(--card-shine),
+      0 -2px 6px rgb(0 0 0 / 0.18);
+  }
+
+  /* More card below the screen, so the spring motion does not show a gap. */
+  .sidebar::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 60px;
+    background: var(--card-shade);
+  }
+
+  .card-grip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    background: transparent;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Three ridges, pressed into the card, for the thumb. */
+  .card-grip span {
+    width: 56px;
+    height: 13px;
+    background: repeating-linear-gradient(
+      var(--groove) 0 2px,
+      var(--card-shine) 2px 3px,
+      transparent 3px 5px
+    );
+    border-radius: 3px;
+  }
+
+  .card-grip:active span {
+    transform: scale(0.92);
+  }
+
+  .card-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 20px 24px;
+    overscroll-behavior: contain;
+    touch-action: none;
+  }
+
+  .sidebar[data-open='true'] .card-body {
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .sidebar:not([data-open='true']) .card-body {
+    cursor: pointer;
+  }
+
+  .card-body > .headword.large,
+  .card-body > .word:first-child > .headword.large {
+    text-shadow: 0 1px 0 var(--card-shine);
+  }
+
+  /* With the keyboard open, the closed card is one thin row. */
+  :root[data-keyboard] .sidebar:not([data-dragging]) .card-body {
+    opacity: 0;
+  }
+
+  :root[data-keyboard] .sidebar:not([data-dragging]) .card-summary {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  :root[data-keyboard] .card-grip {
+    height: 28px;
+  }
+
+  .card-summary {
+    position: absolute;
+    z-index: 1;
+    top: 26px;
+    right: 20px;
+    left: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    touch-action: none;
+  }
+
+  .card-body,
+  .card-summary {
+    transition: opacity 120ms ease-out;
+  }
+
+  .summary-text {
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--font-cjk);
+    font-size: 24px;
+  }
+
+  .summary-pinyin {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .card-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgb(20 12 4 / 0.42);
+    opacity: 0;
+    pointer-events: none;
+    touch-action: none;
+    transition: opacity 220ms ease-out;
+  }
+
+  .card-scrim[data-open='true'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 900px) and (prefers-color-scheme: dark) {
+  .sidebar {
+    --card: #2e2a26;
+    --card-shade: #23201d;
+    --card-under: #3b3631;
+    --card-shine: rgb(255 255 255 / 0.13);
+    --groove: rgb(0 0 0 / 0.75);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .menu-items,
+  .card-scrim {
+    transition: none !important;
+  }
+}
+
+.dialog-footer button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
 }

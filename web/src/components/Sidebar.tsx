@@ -1,8 +1,10 @@
+import { memo, useState } from 'react';
 import type { Analysis, CharacterReadings, CharReading, WordInfo } from '../dictionary/analyze';
 import { formatDefinition, numberedToMarked, toneOf, TONE_NAMES, type Tone } from '../dictionary/pinyin';
 import { canHaveExamples } from '../examples/api';
 import { HAS_SERVER } from '../hasServer';
 import { ExampleSentences } from './ExampleSentences';
+import { useCard } from './useCard';
 
 interface Props {
   analysis: Analysis | null;
@@ -42,12 +44,23 @@ function Definitions({ info }: { info: WordInfo }) {
   if (!info.entries.length) return <p className="muted">This text is not in the dictionary.</p>;
   const matching = info.matchingCount > 0;
   const shown = (matching ? info.entries.slice(0, info.matchingCount) : info.entries).slice(0, 3);
+  // The reading stands above the definitions, so show it here only when it is different.
+  // The dictionary writes some words with a capital letter, such as "Zhong1 wen2".
+  const heading = info.readings.map((r) => r.spoken).join(' ');
+  const readings = shown.map((entry) => numberedToMarked(entry.pinyin));
   return (
     <>
       {!matching && <p className="muted">No entry matches the reading in this sentence. Other readings:</p>}
       {shown.map((entry, i) => (
         <div key={i} className="entry">
-          <span className={`pinyin tone-${toneOf(entry.pinyin.split(' ')[0])}`}>{numberedToMarked(entry.pinyin)}</span>
+          {readings[i].toLowerCase() !== heading && readings[i] !== readings[i - 1] && (
+            <span className={`pinyin tone-${toneOf(entry.pinyin.split(' ')[0])}`}>{readings[i]}</span>
+          )}
+          {readings[i] === readings[i - 1] && (
+            <span className="muted also">
+              Also{entry.traditional !== info.text && <span lang="zh-Hant"> {entry.traditional}</span>}
+            </span>
+          )}
           <ol>
             {entry.definitions.slice(0, 6).map((d, j) => (
               <li key={j}>{formatDefinition(d)}</li>
@@ -119,7 +132,60 @@ function AllReadings({ list, current }: { list: CharacterReadings[]; current: Ch
   );
 }
 
-export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }: Props) {
+/** A long highlight, such as the whole script, has thousands of words. Drawing them all stops the page. */
+const WORDS_AT_ONCE = 30;
+
+function Phrase({ text, words }: { text: string; words: WordInfo[] }) {
+  const [limit, setLimit] = useState(WORDS_AT_ONCE);
+  const more = Math.min(WORDS_AT_ONCE, words.length - limit);
+  return (
+    <>
+      {/* A long highlight must not fill the panel. */}
+      <div className={text.length > 12 ? 'headword' : 'headword large'} lang="zh-Hans">
+        {text}
+      </div>
+      <Syllables readings={words.flatMap((w) => w.readings)} />
+      <p className="muted">Words in this highlight:</p>
+      {words.slice(0, limit).map((w, i) => (
+        <Word key={i} info={w} />
+      ))}
+      {more > 0 && (
+        <p className="more">
+          <button type="button" onClick={() => setLimit(limit + WORDS_AT_ONCE)}>
+            Show {more} more {more === 1 ? 'word' : 'words'}
+          </button>
+          <span className="muted small">
+            {limit} of {words.length}
+          </span>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** One line for the closed card while the keyboard takes most of the screen. */
+const Summary = memo(function Summary({ analysis }: { analysis: Analysis | null }) {
+  if (!analysis) return <span className="muted">Highlight Chinese text to see its pinyin.</span>;
+  const readings = analysis.kind === 'phrase' ? analysis.words.flatMap((w) => w.readings) : analysis.focus.readings;
+  return (
+    <>
+      <span className="summary-text" lang="zh-Hans">
+        {analysis.text}
+      </span>
+      <span className="summary-pinyin">
+        {/* No phone is wide enough to show more than this. */}
+        {readings.slice(0, 40).map((r, i) => (
+          <span key={i} className={`tone-${r.spokenTone}`}>
+            {r.spoken}{' '}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+});
+
+/** Draws again only when the lookup changes, and not when the card opens or closes. */
+const Result = memo(function Result({ analysis, hasSelection, dictionary, dictionaryError }: Props) {
   let body;
   if (dictionary === 'loading') {
     body = <p className="muted">Loading dictionary…</p>;
@@ -154,26 +220,47 @@ export function Sidebar({ analysis, hasSelection, dictionary, dictionaryError }:
       </>
     );
   } else {
-    body = (
-      <>
-        <div className="headword large" lang="zh-Hans">
-          {analysis.text}
-        </div>
-        <p className="muted">Words in this highlight:</p>
-        {analysis.words.map((w, i) => (
-          <Word key={i} info={w} />
-        ))}
-      </>
-    );
+    body = <Phrase key={analysis.text} text={analysis.text} words={analysis.words} />;
   }
+  return body;
+});
+
+export function Sidebar(props: Props) {
+  const { analysis } = props;
+  const { card, body: cardBody, open, setOpen, close } = useCard(analysis);
 
   return (
-    <aside className="sidebar" aria-label="Character information" aria-live="polite">
-      {body}
-      <footer>
-        Dictionary: <a href="https://cc-cedict.org">CC-CEDICT</a>, licensed under{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-      </footer>
-    </aside>
+    <>
+      <div className="card-scrim" data-open={open} aria-hidden="true" onClick={close} />
+      <aside
+        ref={card}
+        className="sidebar"
+        data-open={open}
+        data-empty={analysis ? undefined : true}
+        aria-label="Character information"
+        aria-live="polite"
+      >
+        {/* The grip and the card shape show only on a phone. See styles.css. */}
+        <button
+          type="button"
+          className="card-grip"
+          aria-label={open ? 'Close card' : 'Open card'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <span aria-hidden="true" />
+        </button>
+        <div className="card-summary" aria-hidden="true" onClick={() => setOpen(true)}>
+          <Summary analysis={analysis} />
+        </div>
+        <div ref={cardBody} className="card-body" onClick={() => setOpen(true)} onFocus={() => setOpen(true)}>
+          <Result {...props} />
+          <footer>
+            Dictionary: <a href="https://cc-cedict.org">CC-CEDICT</a>, licensed under{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+          </footer>
+        </div>
+      </aside>
+    </>
   );
 }

@@ -9,7 +9,7 @@
     "dev": "vite",
     "prebuild": "node scripts/build-dictionary.mjs --if-missing",
     "build": "tsc --noEmit && vite build",
-    "build:pages": "BASE_PATH=/pinyindocs-site/ VITE_NO_SERVER=1 npm run build -- --outDir dist-pages --emptyOutDir",
+    "build:pages": "BASE_PATH=/pinyindocs-site/ SITE_URL=https://diego2diego30.github.io/pinyindocs-site/ VITE_NO_SERVER=1 npm run build -- --outDir dist-pages --emptyOutDir",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "pretest": "node scripts/build-dictionary.mjs --if-missing",

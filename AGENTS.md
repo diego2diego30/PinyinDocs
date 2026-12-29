@@ -35,7 +35,7 @@ Scripts are saved in the browser (IndexedDB). The app works offline (service wor
 ## Layout
 npm workspaces:
 - `web/`: React 19, TypeScript, Vite 8, TipTap 3, pinyin-pro, idb, vite-plugin-pwa.
-  - `web/src/dictionary/`: lookup logic.
+  - `web/src/dictionary/`: lookup logic. It runs in a Web Worker (`worker.ts`). `load.ts` is the page's side of it. Import `pinyin-pro` only in code that the worker runs.
   - `web/src/components/`: Editor, Sidebar, ExampleSentences, ShareDialog, SharedView.
   - `web/src/storage/documents.ts`.
   - `web/scripts/build-dictionary.mjs`: writes `web/public/dict/cedict.txt` from the `cedict-json` package. `predev`, `prebuild` and `pretest` run it.
@@ -52,7 +52,7 @@ Node 22 (see `.node-version`).
 - `npm install`, `npm run build`, `npm start`, then open http://localhost:8787.
 - At start, two warnings are normal: no `GEMINI_API_KEY`, and no `DATABASE_URL` (share links then live in memory).
 - Development: `npm run dev:server` and `npm run dev` in two terminals, then http://localhost:5173. Offline mode does not work there. Browser storage is separate for each address.
-- `npm run typecheck`, `npm test`. Web has 85 unit tests. Server has 170; 9 need Postgres and are skipped unless `TEST_DATABASE_URL` is set.
+- `npm run typecheck`, `npm test`. Web has 94 unit tests. Server has 170; 9 need Postgres and are skipped unless `TEST_DATABASE_URL` is set.
 - Browser tests: `npx playwright install chromium` once (it installs outside the project, so ask first), then `npx playwright test` in `web/`. They start the real server.
 
 ## Settings (environment variables)
@@ -60,6 +60,7 @@ Node 22 (see `.node-version`).
 - `EXAMPLES_MODEL`: default `gemini-2.5-flash-lite`.
 - `EXAMPLES_PER_DAY` (default 1000), `EXAMPLES_PER_MINUTE` (20), `SHARES_PER_HOUR` (10), `PORT` (8787).
 - `DATABASE_URL`: Postgres. With `NODE_ENV=production`, the server does not start without it.
+- `SITE_URL`: the public address, for the build. iMessage needs it to show the link picture (`web/public/link-preview.png`).
 - `TRUST_PROXY=1` behind a reverse proxy. `STATIC_DIR` for another web folder.
 
 ## Deployment
@@ -74,12 +75,18 @@ Target: Render free (web service) with Neon free (Postgres). See `render.yaml` a
 - A function stored in React state must be set as `setState(() => fn)`. Otherwise React calls it.
 - `DocumentStore.update` must ignore fields that are undefined.
 - `crypto.randomUUID`, `navigator.clipboard` and service workers need HTTPS or `localhost`. A phone that opens a computer's Wi-Fi address uses plain HTTP, so the app must not depend on them. `newId()` in `web/src/storage/documents.ts` falls back to `getRandomValues`.
+- iOS moves the page when the keyboard opens and reports the new size late. On phones the app is fixed to the visible area and only `.page` scrolls. `web/src/components/useCard.ts` sets the size. Do not position the card from scroll events.
+- While the keyboard opens, `visualViewport.offsetTop` can be about 370 px for a moment although the screen did not move. Do not use it before the events have stopped.
+- iOS draws its Cut/Copy menu above all web content. The card clears the browser selection when it opens, and `lookupMark.ts` marks the text instead.
+- When iOS gives the focus on a tap, it can move the page. `Editor.tsx` handles taps on all of `.page`. On white space it stops the tap action of iOS and focuses with `preventScroll`.
+- The app saves the dictionary itself (`download.ts`). Do not add it to the service worker's file list: it then downloads two times.
+- The top bar in `web/index.html` shows before the program starts. Keep it the same as `Shell.tsx`.
 - A new visitor downloads about 4.3 MB (3.9 MB is the compressed dictionary).
 
 ## Known gaps
 - No user accounts. Anyone who can reach the server can spend the API budget, up to the limits.
 - Rate limits and the sentence cache live in one process. With `TRUST_PROXY=1`, a client can send a false address and avoid the limit for each visitor. The daily limit still applies.
-- The main bundle is 930 kB (pinyin-pro is large).
+- The main bundle is 650 kB. The worker is 290 kB (pinyin-pro is large).
 - The sidebar can show an extra "variant of ..." entry.
 - Not built: stroke-order animation (check the Arphic license of the stroke data first), iOS and macOS apps in SwiftUI (React Native was rejected), user accounts.
 
