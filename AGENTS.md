@@ -60,6 +60,7 @@ Node 22 (see `.node-version`).
 - `EXAMPLES_MODEL`: default `gemini-2.5-flash-lite`.
 - `EXAMPLES_PER_DAY` (default 1000), `EXAMPLES_PER_MINUTE` (20), `SHARES_PER_HOUR` (10), `PORT` (8787).
 - `DATABASE_URL`: Postgres. With `NODE_ENV=production`, the server does not start without it.
+- `SITE_URL`: the public address, for the build. iMessage needs it to show the link picture (`web/public/link-preview.png`).
 - `TRUST_PROXY=1` behind a reverse proxy. `STATIC_DIR` for another web folder.
 
 ## Deployment

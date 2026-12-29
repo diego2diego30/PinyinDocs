@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- The picture that shows when someone sends a link to the site. Made into a PNG by build-link-preview.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #f6f4f1;
+        color: #1d1b19;
+        font-family: Inter, system-ui, sans-serif;
+      }
+      .zh { font-family: 'PingFang SC', 'Noto Sans CJK SC', 'WenQuanYi Zen Hei', sans-serif; }
+      .page {
+        position: absolute;
+        inset: 44px 56px -40px;
+        border: 2px solid #ddd7d0;
+        border-radius: 28px;
+        background: #fff;
+        text-align: center;
+      }
+      .sentence { padding-top: 52px; font-size: 142px; line-height: 1.2; letter-spacing: 4px; }
+      .sentence span { padding: 8px 4px 12px 8px; border-radius: 10px; background: #ffe58a; }
+      .card, .under {
+        position: absolute;
+        left: 28px;
+        right: 28px;
+        bottom: -60px;
+        height: 386px;
+        border-radius: 52px 52px 0 0;
+        border: 2px solid #d9d0c2;
+        background: linear-gradient(#fffdf8, #f3ecdf);
+        box-shadow: 0 -14px 50px rgb(60 40 20 / 0.24), inset 0 3px 0 #fff;
+      }
+      .under { left: 58px; right: 58px; height: 402px; background: #e9dfcd; }
+      .grip { width: 120px; height: 20px; margin: 26px auto 0; border-block: 4px solid #c9bda9; }
+      .pinyin { margin-top: 8px; font-size: 150px; font-weight: 700; line-height: 1.18; text-align: center; letter-spacing: -2px; }
+      .one { color: #c62828; }
+      .two { color: #2e7d32; }
+      .meaning { font-size: 56px; font-weight: 500; text-align: center; color: #57514b; }
+    </style>
+  </head>
+  <body>
+    <div class="page"><p class="sentence zh">我喜欢学<span>中文</span></p></div>
+    <div class="under"></div>
+    <div class="card">
+      <div class="grip"></div>
+      <p class="pinyin"><span class="one">zhōng</span> <span class="two">wén</span></p>
+      <p class="meaning">Chinese language</p>
+    </div>
+  </body>
+</html>
