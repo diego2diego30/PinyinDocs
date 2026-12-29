@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+test('the link preview has the full address of its picture', async ({ request }) => {
+  const html = await (await request.get('./')).text();
+  expect(html).toContain('property="og:image" content="https://diego2diego30.github.io/pinyindocs-site/link-preview.png"');
+  expect((await request.get('./link-preview.png')).headers()['content-type']).toBe('image/png');
+});
+
 test('works in a folder with no server, and offline', async ({ page, context }) => {
   const outside: string[] = [];
   page.on('request', (r) => {
